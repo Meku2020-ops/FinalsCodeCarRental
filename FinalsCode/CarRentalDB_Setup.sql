@@ -70,6 +70,8 @@ BEGIN
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
+        DriverLicensePath NVARCHAR(300) NULL,
+        ValidIdPath NVARCHAR(300) NULL,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -84,6 +86,8 @@ BEGIN
     IF COL_LENGTH('Rentals', 'PickupLocation') IS NULL ALTER TABLE Rentals ADD PickupLocation NVARCHAR(100) NULL;
     IF COL_LENGTH('Rentals', 'PaymentMethod') IS NULL ALTER TABLE Rentals ADD PaymentMethod NVARCHAR(50) NULL;
     IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
     PRINT 'Rentals table verified.';
 END
 GO

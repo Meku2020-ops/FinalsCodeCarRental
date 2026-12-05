@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace FinalsCode
@@ -11,6 +12,10 @@ namespace FinalsCode
         private bool _isUpdatingDates;
         private readonly List<BookingCartItem> _resCart = new List<BookingCartItem>();
         private readonly List<BookingCartItem> _walkCart = new List<BookingCartItem>();
+        private string _resLicenseSourcePath = "";
+        private string _resValidIdSourcePath = "";
+        private string _walkLicenseSourcePath = "";
+        private string _walkValidIdSourcePath = "";
 
         public DashboardForm()
         {
@@ -133,6 +138,7 @@ namespace FinalsCode
             gridRentals.Columns.Add("Cost", "Total Cost");
             gridRentals.Columns.Add("PickupLocation", "Pick-up Location");
             gridRentals.Columns.Add("PaymentMethod", "Payment");
+            gridRentals.Columns.Add("IdPhotos", "ID Photos");
             gridRentals.Columns.Add("Status", "Status");
 
             SetupCartGrid(gridResCart);
@@ -272,6 +278,10 @@ namespace FinalsCode
 
             foreach (var r in rentals)
             {
+                string idPhotoStatus = (!string.IsNullOrWhiteSpace(r.DriverLicensePath) && !string.IsNullOrWhiteSpace(r.ValidIdPath))
+                    ? "✔ 2 IDs"
+                    : "—";
+
                 int idx = gridRentals.Rows.Add(
                     "#" + r.RentalId,
                     r.CustomerName,
@@ -284,6 +294,7 @@ namespace FinalsCode
                     "₱" + r.TotalCost.ToString("F2"),
                     r.PickupLocation,
                     r.PaymentMethod,
+                    idPhotoStatus,
                     r.Status
                 );
 
@@ -697,9 +708,20 @@ namespace FinalsCode
             ResetDates(pickupPicker, returnPicker, daysInput);
         }
 
+        private void ResetIdUploadLabels(Label licenseFileLabel, Label validIdFileLabel)
+        {
+            licenseFileLabel.Text = "No file chosen";
+            licenseFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+            validIdFileLabel.Text = "No file chosen";
+            validIdFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+        }
+
         private void ClearReservationForm()
         {
             _resCart.Clear();
+            _resLicenseSourcePath = "";
+            _resValidIdSourcePath = "";
+            ResetIdUploadLabels(lblResLicenseFile, lblResValidIdFile);
             RefreshCartGrid(_resCart, gridResCart, lblResCartTitle);
             ClearBookingInputs(
                 txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
@@ -711,12 +733,50 @@ namespace FinalsCode
         private void ClearWalkInForm()
         {
             _walkCart.Clear();
+            _walkLicenseSourcePath = "";
+            _walkValidIdSourcePath = "";
+            ResetIdUploadLabels(lblWalkLicenseFile, lblWalkValidIdFile);
             RefreshCartGrid(_walkCart, gridWalkCart, lblWalkCartTitle);
             ClearBookingInputs(
                 txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
                 txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
                 dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
             RecalculateWalkInCost();
+        }
+
+        private void PickIdPhoto(ref string sourcePath, Label fileLabel, string dialogTitle)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Title = dialogTitle;
+                ofd.Filter = "Image Files (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp";
+                if (ofd.ShowDialog(this) == DialogResult.OK)
+                {
+                    sourcePath = ofd.FileName;
+                    fileLabel.Text = Path.GetFileName(ofd.FileName);
+                    fileLabel.ForeColor = Color.FromArgb(5, 150, 105);
+                }
+            }
+        }
+
+        private void btnResUploadLicense_Click(object sender, EventArgs e)
+        {
+            PickIdPhoto(ref _resLicenseSourcePath, lblResLicenseFile, "Select Driver's License Photo");
+        }
+
+        private void btnResUploadValidId_Click(object sender, EventArgs e)
+        {
+            PickIdPhoto(ref _resValidIdSourcePath, lblResValidIdFile, "Select Valid ID Photo");
+        }
+
+        private void btnWalkUploadLicense_Click(object sender, EventArgs e)
+        {
+            PickIdPhoto(ref _walkLicenseSourcePath, lblWalkLicenseFile, "Select Driver's License Photo");
+        }
+
+        private void btnWalkUploadValidId_Click(object sender, EventArgs e)
+        {
+            PickIdPhoto(ref _walkValidIdSourcePath, lblWalkValidIdFile, "Select Valid ID Photo");
         }
 
         private void btnResClear_Click(object sender, EventArgs e)
@@ -772,6 +832,25 @@ namespace FinalsCode
             return true;
         }
 
+        private bool ValidateIdPhotos(string licensePath, string validIdPath, Button licenseButton, Button validIdButton)
+        {
+            if (string.IsNullOrWhiteSpace(licensePath) || !File.Exists(licensePath))
+            {
+                MessageBox.Show("Please upload a photo of the customer's Driver's License before saving.",
+                    "Driver's License Photo Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                licenseButton.Focus();
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(validIdPath) || !File.Exists(validIdPath))
+            {
+                MessageBox.Show("Please upload a photo of any secondary Valid ID before saving.",
+                    "Valid ID Photo Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                validIdButton.Focus();
+                return false;
+            }
+            return true;
+        }
+
         private void btnResSubmit_Click(object sender, EventArgs e)
         {
             var itemsToBook = new List<BookingCartItem>(_resCart);
@@ -801,6 +880,19 @@ namespace FinalsCode
                 return;
             }
 
+            if (!ValidateIdPhotos(_resLicenseSourcePath, _resValidIdSourcePath, btnResUploadLicense, btnResUploadValidId))
+            {
+                return;
+            }
+
+            if (!CarRentalService.SaveCustomerIdPhotos(
+                name, _resLicenseSourcePath, _resValidIdSourcePath, idType,
+                out string savedLicensePath, out string savedValidIdPath, out bool reusedFolder, out string idSaveError))
+            {
+                MessageBox.Show(idSaveError, "ID Photo Storage Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             string email = txtResEmail.Text.Trim();
             string address = txtResAddress.Text.Trim();
             string pickupLocation = cmbResPickupLocation.SelectedItem?.ToString() ?? "Main Office (Showroom)";
@@ -812,7 +904,8 @@ namespace FinalsCode
             bool success = CarRentalService.BookMultipleCars(
                 name, phone, email, idType, address,
                 itemsToBook, pickupLocation, paymentMethod, notes,
-                out rentals, out error);
+                out rentals, out error,
+                savedLicensePath, savedValidIdPath);
 
             if (success && rentals.Count > 0)
             {
@@ -825,12 +918,16 @@ namespace FinalsCode
                     details += "• #" + r.RentalId + " — " + r.CarName + " (" + r.RentDate.ToString("MMM dd") + " → " + r.ReturnDate.ToString("MMM dd") + ", " + tag + ") = ₱" + r.TotalCost.ToString("N2") + "\n";
                 }
 
+                string folderNote = reusedFolder ? "Stored in existing customer folder" : "Created new customer folder";
+                string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
+
                 lblResFeedback.ForeColor = Color.Green;
-                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved in SQL Server for " + name + "!";
+                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & IDs stored in " + folderPath + "!";
 
                 MessageBox.Show(
                     rentals.Count + " Reservation(s) Saved to SQL Database!\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
+                    "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Location: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
@@ -877,6 +974,19 @@ namespace FinalsCode
                 return;
             }
 
+            if (!ValidateIdPhotos(_walkLicenseSourcePath, _walkValidIdSourcePath, btnWalkUploadLicense, btnWalkUploadValidId))
+            {
+                return;
+            }
+
+            if (!CarRentalService.SaveCustomerIdPhotos(
+                name, _walkLicenseSourcePath, _walkValidIdSourcePath, idType,
+                out string savedLicensePath, out string savedValidIdPath, out bool reusedFolder, out string idSaveError))
+            {
+                MessageBox.Show(idSaveError, "ID Photo Storage Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             string email = txtWalkEmail.Text.Trim();
             string address = txtWalkAddress.Text.Trim();
             string pickupLocation = cmbWalkPickupLocation.SelectedItem?.ToString() ?? "Walk-In (Main Office)";
@@ -888,7 +998,8 @@ namespace FinalsCode
             bool success = CarRentalService.BookMultipleCars(
                 name, phone, email, idType, address,
                 itemsToBook, pickupLocation, paymentMethod, notes,
-                out rentals, out error);
+                out rentals, out error,
+                savedLicensePath, savedValidIdPath);
 
             if (success && rentals.Count > 0)
             {
@@ -900,12 +1011,16 @@ namespace FinalsCode
                     details += "• #" + r.RentalId + " — " + r.CarName + " (Return: " + r.ReturnDate.ToString("MMM dd") + ", " + r.TotalDays + "d) = ₱" + r.TotalCost.ToString("N2") + "\n";
                 }
 
+                string folderNote = reusedFolder ? "Stored in existing customer folder" : "Created new customer folder";
+                string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
+
                 lblWalkFeedback.ForeColor = Color.Green;
-                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active! Released to " + name + ".";
+                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active! IDs stored in " + folderPath + ".";
 
                 MessageBox.Show(
                     rentals.Count + " Walk-In Rental(s) Saved & Released!\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
+                    "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Branch: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
@@ -1318,6 +1433,8 @@ BEGIN
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
+        DriverLicensePath NVARCHAR(300) NULL,
+        ValidIdPath NVARCHAR(300) NULL,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -1330,6 +1447,8 @@ BEGIN
     IF COL_LENGTH('Rentals', 'PickupLocation') IS NULL ALTER TABLE Rentals ADD PickupLocation NVARCHAR(100) NULL;
     IF COL_LENGTH('Rentals', 'PaymentMethod') IS NULL ALTER TABLE Rentals ADD PaymentMethod NVARCHAR(50) NULL;
     IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
 END
 GO
 

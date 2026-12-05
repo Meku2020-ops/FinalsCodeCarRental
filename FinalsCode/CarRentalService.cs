@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Data.SqlClient;
 
 namespace FinalsCode
@@ -35,6 +36,8 @@ namespace FinalsCode
         public string PickupLocation { get; set; } = "";
         public string PaymentMethod { get; set; } = "";
         public string SpecialRequest { get; set; } = "";
+        public string DriverLicensePath { get; set; } = "";
+        public string ValidIdPath { get; set; } = "";
         public string Status { get; set; } = "Active";
     }
 
@@ -164,6 +167,8 @@ BEGIN
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
+        DriverLicensePath NVARCHAR(300) NULL,
+        ValidIdPath NVARCHAR(300) NULL,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -175,7 +180,9 @@ IF COL_LENGTH('Rentals', 'IdType') IS NULL ALTER TABLE Rentals ADD IdType NVARCH
 IF COL_LENGTH('Rentals', 'CustomerAddress') IS NULL ALTER TABLE Rentals ADD CustomerAddress NVARCHAR(200) NULL;
 IF COL_LENGTH('Rentals', 'PickupLocation') IS NULL ALTER TABLE Rentals ADD PickupLocation NVARCHAR(100) NULL;
 IF COL_LENGTH('Rentals', 'PaymentMethod') IS NULL ALTER TABLE Rentals ADD PaymentMethod NVARCHAR(50) NULL;
-IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;";
+IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
+IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
+IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;";
 
                     using (SqlCommand cmd = new SqlCommand(createCarsSql, con))
                     {
@@ -309,6 +316,121 @@ WHERE CarId = @CarId
             return list;
         }
 
+        // Resolves Assets\Ids relative to the project or application folder using Path (no hardcoded machine paths)
+        public static string GetIdsRootFolder()
+        {
+            string current = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6; i++)
+            {
+                string assetsDir = Path.Combine(current, "Assets");
+                if (Directory.Exists(assetsDir))
+                {
+                    string idsDir = Path.Combine(assetsDir, "Ids");
+                    Directory.CreateDirectory(idsDir);
+                    return idsDir;
+                }
+
+                DirectoryInfo? parent = Directory.GetParent(current);
+                if (parent == null) break;
+                current = parent.FullName;
+            }
+
+            string fallback = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Ids");
+            Directory.CreateDirectory(fallback);
+            return fallback;
+        }
+
+        private static string SanitizeFolderOrFilePart(string text)
+        {
+            string clean = text.Trim();
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+            {
+                clean = clean.Replace(invalid, '_');
+            }
+            clean = clean.TrimEnd('.', ' ');
+            return string.IsNullOrWhiteSpace(clean) ? "Customer" : clean;
+        }
+
+        // Reuses existing customer folder inside Assets\Ids if the customer already exists; otherwise creates a new one
+        public static string GetOrCreateCustomerIdFolder(string customerName, out bool isExistingFolder)
+        {
+            string idsRoot = GetIdsRootFolder();
+            string safeCustomerName = SanitizeFolderOrFilePart(customerName);
+
+            foreach (string existingDir in Directory.GetDirectories(idsRoot))
+            {
+                string folderName = Path.GetFileName(existingDir);
+                if (string.Equals(folderName, safeCustomerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    isExistingFolder = true;
+                    return existingDir;
+                }
+            }
+
+            string newCustomerDir = Path.Combine(idsRoot, safeCustomerName);
+            Directory.CreateDirectory(newCustomerDir);
+            isExistingFolder = false;
+            return newCustomerDir;
+        }
+
+        // Saves the required Driver's License and Valid ID photos into Assets\Ids\<CustomerName>\
+        public static bool SaveCustomerIdPhotos(
+            string customerName,
+            string driverLicenseSourcePath,
+            string validIdSourcePath,
+            string idType,
+            out string savedLicenseRelativePath,
+            out string savedValidIdRelativePath,
+            out bool reusedExistingFolder,
+            out string error)
+        {
+            savedLicenseRelativePath = "";
+            savedValidIdRelativePath = "";
+            reusedExistingFolder = false;
+            error = "";
+
+            if (string.IsNullOrWhiteSpace(driverLicenseSourcePath) || !File.Exists(driverLicenseSourcePath))
+            {
+                error = "Driver's License photo file is missing or not found.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(validIdSourcePath) || !File.Exists(validIdSourcePath))
+            {
+                error = "Valid ID photo file is missing or not found.";
+                return false;
+            }
+
+            try
+            {
+                string customerFolder = GetOrCreateCustomerIdFolder(customerName, out reusedExistingFolder);
+                string folderName = Path.GetFileName(customerFolder);
+                string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+
+                string licenseExt = Path.GetExtension(driverLicenseSourcePath);
+                if (string.IsNullOrWhiteSpace(licenseExt)) licenseExt = ".jpg";
+                string licenseFileName = "DriversLicense_" + timestamp + licenseExt;
+                string licenseDest = Path.Combine(customerFolder, licenseFileName);
+                File.Copy(driverLicenseSourcePath, licenseDest, true);
+
+                string validIdExt = Path.GetExtension(validIdSourcePath);
+                if (string.IsNullOrWhiteSpace(validIdExt)) validIdExt = ".jpg";
+                string safeIdType = SanitizeFolderOrFilePart(string.IsNullOrWhiteSpace(idType) ? "ValidID" : idType).Replace(" ", "");
+                string validIdFileName = "ValidID_" + safeIdType + "_" + timestamp + validIdExt;
+                string validIdDest = Path.Combine(customerFolder, validIdFileName);
+                File.Copy(validIdSourcePath, validIdDest, true);
+
+                // Store portable relative paths using Path.Combine
+                savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, licenseFileName);
+                savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, validIdFileName);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Could not save ID photos: " + ex.Message;
+                return false;
+            }
+        }
+
         public static List<Rental> GetRentals()
         {
             var list = new List<Rental>();
@@ -327,6 +449,8 @@ SELECT r.RentalId, r.CustomerName, r.CustomerPhone,
        ISNULL(r.PickupLocation, '') AS PickupLocation,
        ISNULL(r.PaymentMethod, '') AS PaymentMethod,
        ISNULL(r.SpecialRequest, '') AS SpecialRequest,
+       ISNULL(r.DriverLicensePath, '') AS DriverLicensePath,
+       ISNULL(r.ValidIdPath, '') AS ValidIdPath,
        r.Status
 FROM Rentals r
 INNER JOIN Cars c ON r.CarId = c.CarId
@@ -353,6 +477,8 @@ ORDER BY r.RentalId DESC";
                             rental.PickupLocation = reader["PickupLocation"].ToString()!;
                             rental.PaymentMethod = reader["PaymentMethod"].ToString()!;
                             rental.SpecialRequest = reader["SpecialRequest"].ToString()!;
+                            rental.DriverLicensePath = reader["DriverLicensePath"].ToString()!;
+                            rental.ValidIdPath = reader["ValidIdPath"].ToString()!;
                             rental.Status = reader["Status"].ToString()!;
                             list.Add(rental);
                         }
@@ -513,7 +639,9 @@ ORDER BY r.RentalId DESC";
             string paymentMethod,
             string specialRequest,
             out List<Rental> rentals,
-            out string error)
+            out string error,
+            string driverLicensePath = "",
+            string validIdPath = "")
         {
             rentals = new List<Rental>();
             error = "";
@@ -587,8 +715,8 @@ ORDER BY r.RentalId DESC";
                         string reservationStatus = (rentDate == DateTime.Today) ? "Active" : "Reserved";
 
                         string insertSql = @"
-INSERT INTO Rentals (CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress, CarId, RentDate, ReturnDate, TotalDays, TotalCost, PickupLocation, PaymentMethod, SpecialRequest, Status)
-VALUES (@Name, @Phone, @Email, @IdType, @Address, @CarId, @RentDate, @ReturnDate, @Days, @Cost, @PickupLocation, @PaymentMethod, @SpecialRequest, @Status);
+INSERT INTO Rentals (CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress, CarId, RentDate, ReturnDate, TotalDays, TotalCost, PickupLocation, PaymentMethod, SpecialRequest, DriverLicensePath, ValidIdPath, Status)
+VALUES (@Name, @Phone, @Email, @IdType, @Address, @CarId, @RentDate, @ReturnDate, @Days, @Cost, @PickupLocation, @PaymentMethod, @SpecialRequest, @DriverLicensePath, @ValidIdPath, @Status);
 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
                         int newRentalId;
@@ -607,6 +735,8 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                             insertCmd.Parameters.AddWithValue("@PickupLocation", pickupLocation.Trim());
                             insertCmd.Parameters.AddWithValue("@PaymentMethod", paymentMethod.Trim());
                             insertCmd.Parameters.AddWithValue("@SpecialRequest", specialRequest.Trim());
+                            insertCmd.Parameters.AddWithValue("@DriverLicensePath", driverLicensePath.Trim());
+                            insertCmd.Parameters.AddWithValue("@ValidIdPath", validIdPath.Trim());
                             insertCmd.Parameters.AddWithValue("@Status", reservationStatus);
                             newRentalId = Convert.ToInt32(insertCmd.ExecuteScalar());
                         }
@@ -637,6 +767,8 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                         rental.PickupLocation = pickupLocation.Trim();
                         rental.PaymentMethod = paymentMethod.Trim();
                         rental.SpecialRequest = specialRequest.Trim();
+                        rental.DriverLicensePath = driverLicensePath.Trim();
+                        rental.ValidIdPath = validIdPath.Trim();
                         rental.Status = reservationStatus;
                         rentals.Add(rental);
                     }

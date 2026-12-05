@@ -67,6 +67,12 @@ namespace FinalsCode
             btnResSubmit = new Button();
             txtResNotes = new TextBox();
             lblResNotes = new Label();
+            lblResValidIdFile = new Label();
+            btnResUploadValidId = new Button();
+            lblResValidIdPhoto = new Label();
+            lblResLicenseFile = new Label();
+            btnResUploadLicense = new Button();
+            lblResDriverLicense = new Label();
             cmbResPaymentMethod = new ComboBox();
             lblResPaymentMethod = new Label();
             cmbResPickupLocation = new ComboBox();
@@ -112,6 +118,12 @@ namespace FinalsCode
             btnWalkSubmit = new Button();
             txtWalkNotes = new TextBox();
             lblWalkNotes = new Label();
+            lblWalkValidIdFile = new Label();
+            btnWalkUploadValidId = new Button();
+            lblWalkValidIdPhoto = new Label();
+            lblWalkLicenseFile = new Label();
+            btnWalkUploadLicense = new Button();
+            lblWalkDriverLicense = new Label();
             cmbWalkPaymentMethod = new ComboBox();
             lblWalkPaymentMethod = new Label();
             cmbWalkPickupLocation = new ComboBox();
@@ -820,6 +832,12 @@ namespace FinalsCode
             resFormCard.Controls.Add(btnResSubmit);
             resFormCard.Controls.Add(txtResNotes);
             resFormCard.Controls.Add(lblResNotes);
+            resFormCard.Controls.Add(lblResValidIdFile);
+            resFormCard.Controls.Add(btnResUploadValidId);
+            resFormCard.Controls.Add(lblResValidIdPhoto);
+            resFormCard.Controls.Add(lblResLicenseFile);
+            resFormCard.Controls.Add(btnResUploadLicense);
+            resFormCard.Controls.Add(lblResDriverLicense);
             resFormCard.Controls.Add(cmbResPaymentMethod);
             resFormCard.Controls.Add(lblResPaymentMethod);
             resFormCard.Controls.Add(cmbResPickupLocation);
@@ -857,9 +875,9 @@ namespace FinalsCode
             // 
             lblResFeedback.Font = new Font("Segoe UI", 8.5F);
             lblResFeedback.ForeColor = Color.FromArgb(100, 116, 139);
-            lblResFeedback.Location = new Point(18, 558);
+            lblResFeedback.Location = new Point(18, 598);
             lblResFeedback.Name = "lblResFeedback";
-            lblResFeedback.Size = new Size(478, 36);
+            lblResFeedback.Size = new Size(478, 32);
             lblResFeedback.TabIndex = 29;
             lblResFeedback.Text = "Complete the fill-up form and click Confirm & Save Reservation.";
             // 
@@ -871,9 +889,9 @@ namespace FinalsCode
             btnResClear.FlatStyle = FlatStyle.Flat;
             btnResClear.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
             btnResClear.ForeColor = Color.FromArgb(51, 65, 85);
-            btnResClear.Location = new Point(350, 506);
+            btnResClear.Location = new Point(350, 550);
             btnResClear.Name = "btnResClear";
-            btnResClear.Size = new Size(146, 42);
+            btnResClear.Size = new Size(146, 40);
             btnResClear.TabIndex = 28;
             btnResClear.Text = "Clear Form";
             btnResClear.UseVisualStyleBackColor = false;
@@ -887,9 +905,9 @@ namespace FinalsCode
             btnResSubmit.FlatStyle = FlatStyle.Flat;
             btnResSubmit.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnResSubmit.ForeColor = Color.White;
-            btnResSubmit.Location = new Point(18, 506);
+            btnResSubmit.Location = new Point(18, 550);
             btnResSubmit.Name = "btnResSubmit";
-            btnResSubmit.Size = new Size(320, 42);
+            btnResSubmit.Size = new Size(320, 40);
             btnResSubmit.TabIndex = 27;
             btnResSubmit.Text = "✔ Confirm & Save Reservation";
             btnResSubmit.UseVisualStyleBackColor = false;
@@ -898,11 +916,11 @@ namespace FinalsCode
             // txtResNotes
             // 
             txtResNotes.Font = new Font("Segoe UI", 9.5F);
-            txtResNotes.Location = new Point(18, 442);
+            txtResNotes.Location = new Point(18, 496);
             txtResNotes.Multiline = true;
             txtResNotes.Name = "txtResNotes";
             txtResNotes.PlaceholderText = "Optional: child seat, delivery instructions, preferred pick-up time...";
-            txtResNotes.Size = new Size(478, 48);
+            txtResNotes.Size = new Size(478, 44);
             txtResNotes.TabIndex = 25;
             // 
             // lblResNotes
@@ -910,11 +928,87 @@ namespace FinalsCode
             lblResNotes.AutoSize = true;
             lblResNotes.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblResNotes.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResNotes.Location = new Point(18, 424);
+            lblResNotes.Location = new Point(18, 478);
             lblResNotes.Name = "lblResNotes";
             lblResNotes.Size = new Size(189, 15);
             lblResNotes.TabIndex = 24;
             lblResNotes.Text = "Special Request / Notes (Optional)";
+            // 
+            // lblResValidIdFile
+            // 
+            lblResValidIdFile.AutoEllipsis = true;
+            lblResValidIdFile.Font = new Font("Segoe UI", 8.5F);
+            lblResValidIdFile.ForeColor = Color.FromArgb(100, 116, 139);
+            lblResValidIdFile.Location = new Point(388, 446);
+            lblResValidIdFile.Name = "lblResValidIdFile";
+            lblResValidIdFile.Size = new Size(108, 18);
+            lblResValidIdFile.TabIndex = 35;
+            lblResValidIdFile.Text = "No file chosen";
+            // 
+            // btnResUploadValidId
+            // 
+            btnResUploadValidId.BackColor = Color.FromArgb(241, 245, 249);
+            btnResUploadValidId.Cursor = Cursors.Hand;
+            btnResUploadValidId.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnResUploadValidId.FlatStyle = FlatStyle.Flat;
+            btnResUploadValidId.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnResUploadValidId.ForeColor = Color.FromArgb(30, 41, 59);
+            btnResUploadValidId.Location = new Point(264, 440);
+            btnResUploadValidId.Name = "btnResUploadValidId";
+            btnResUploadValidId.Size = new Size(118, 28);
+            btnResUploadValidId.TabIndex = 34;
+            btnResUploadValidId.Text = "🪪 Upload ID";
+            btnResUploadValidId.UseVisualStyleBackColor = false;
+            btnResUploadValidId.Click += btnResUploadValidId_Click;
+            // 
+            // lblResValidIdPhoto
+            // 
+            lblResValidIdPhoto.AutoSize = true;
+            lblResValidIdPhoto.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblResValidIdPhoto.ForeColor = Color.FromArgb(51, 65, 85);
+            lblResValidIdPhoto.Location = new Point(264, 422);
+            lblResValidIdPhoto.Name = "lblResValidIdPhoto";
+            lblResValidIdPhoto.Size = new Size(118, 15);
+            lblResValidIdPhoto.TabIndex = 33;
+            lblResValidIdPhoto.Text = "Any Valid ID Photo *";
+            // 
+            // lblResLicenseFile
+            // 
+            lblResLicenseFile.AutoEllipsis = true;
+            lblResLicenseFile.Font = new Font("Segoe UI", 8.5F);
+            lblResLicenseFile.ForeColor = Color.FromArgb(100, 116, 139);
+            lblResLicenseFile.Location = new Point(142, 446);
+            lblResLicenseFile.Name = "lblResLicenseFile";
+            lblResLicenseFile.Size = new Size(108, 18);
+            lblResLicenseFile.TabIndex = 32;
+            lblResLicenseFile.Text = "No file chosen";
+            // 
+            // btnResUploadLicense
+            // 
+            btnResUploadLicense.BackColor = Color.FromArgb(241, 245, 249);
+            btnResUploadLicense.Cursor = Cursors.Hand;
+            btnResUploadLicense.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnResUploadLicense.FlatStyle = FlatStyle.Flat;
+            btnResUploadLicense.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnResUploadLicense.ForeColor = Color.FromArgb(30, 41, 59);
+            btnResUploadLicense.Location = new Point(18, 440);
+            btnResUploadLicense.Name = "btnResUploadLicense";
+            btnResUploadLicense.Size = new Size(118, 28);
+            btnResUploadLicense.TabIndex = 31;
+            btnResUploadLicense.Text = "🪪 Upload License";
+            btnResUploadLicense.UseVisualStyleBackColor = false;
+            btnResUploadLicense.Click += btnResUploadLicense_Click;
+            // 
+            // lblResDriverLicense
+            // 
+            lblResDriverLicense.AutoSize = true;
+            lblResDriverLicense.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblResDriverLicense.ForeColor = Color.FromArgb(51, 65, 85);
+            lblResDriverLicense.Location = new Point(18, 422);
+            lblResDriverLicense.Name = "lblResDriverLicense";
+            lblResDriverLicense.Size = new Size(134, 15);
+            lblResDriverLicense.TabIndex = 30;
+            lblResDriverLicense.Text = "Driver's License Photo *";
             // 
             // cmbResPaymentMethod
             // 
@@ -1376,6 +1470,12 @@ namespace FinalsCode
             walkFormCard.Controls.Add(btnWalkSubmit);
             walkFormCard.Controls.Add(txtWalkNotes);
             walkFormCard.Controls.Add(lblWalkNotes);
+            walkFormCard.Controls.Add(lblWalkValidIdFile);
+            walkFormCard.Controls.Add(btnWalkUploadValidId);
+            walkFormCard.Controls.Add(lblWalkValidIdPhoto);
+            walkFormCard.Controls.Add(lblWalkLicenseFile);
+            walkFormCard.Controls.Add(btnWalkUploadLicense);
+            walkFormCard.Controls.Add(lblWalkDriverLicense);
             walkFormCard.Controls.Add(cmbWalkPaymentMethod);
             walkFormCard.Controls.Add(lblWalkPaymentMethod);
             walkFormCard.Controls.Add(cmbWalkPickupLocation);
@@ -1413,9 +1513,9 @@ namespace FinalsCode
             // 
             lblWalkFeedback.Font = new Font("Segoe UI", 8.5F);
             lblWalkFeedback.ForeColor = Color.FromArgb(100, 116, 139);
-            lblWalkFeedback.Location = new Point(18, 558);
+            lblWalkFeedback.Location = new Point(18, 598);
             lblWalkFeedback.Name = "lblWalkFeedback";
-            lblWalkFeedback.Size = new Size(478, 36);
+            lblWalkFeedback.Size = new Size(478, 32);
             lblWalkFeedback.TabIndex = 29;
             lblWalkFeedback.Text = "Fill out the walk-in form and click Confirm & Release Vehicle.";
             // 
@@ -1427,9 +1527,9 @@ namespace FinalsCode
             btnWalkClear.FlatStyle = FlatStyle.Flat;
             btnWalkClear.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
             btnWalkClear.ForeColor = Color.FromArgb(51, 65, 85);
-            btnWalkClear.Location = new Point(350, 506);
+            btnWalkClear.Location = new Point(350, 550);
             btnWalkClear.Name = "btnWalkClear";
-            btnWalkClear.Size = new Size(146, 42);
+            btnWalkClear.Size = new Size(146, 40);
             btnWalkClear.TabIndex = 28;
             btnWalkClear.Text = "Clear Form";
             btnWalkClear.UseVisualStyleBackColor = false;
@@ -1443,9 +1543,9 @@ namespace FinalsCode
             btnWalkSubmit.FlatStyle = FlatStyle.Flat;
             btnWalkSubmit.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnWalkSubmit.ForeColor = Color.White;
-            btnWalkSubmit.Location = new Point(18, 506);
+            btnWalkSubmit.Location = new Point(18, 550);
             btnWalkSubmit.Name = "btnWalkSubmit";
-            btnWalkSubmit.Size = new Size(320, 42);
+            btnWalkSubmit.Size = new Size(320, 40);
             btnWalkSubmit.TabIndex = 27;
             btnWalkSubmit.Text = "✔ Confirm & Release Vehicle";
             btnWalkSubmit.UseVisualStyleBackColor = false;
@@ -1454,11 +1554,11 @@ namespace FinalsCode
             // txtWalkNotes
             // 
             txtWalkNotes.Font = new Font("Segoe UI", 9.5F);
-            txtWalkNotes.Location = new Point(18, 442);
+            txtWalkNotes.Location = new Point(18, 496);
             txtWalkNotes.Multiline = true;
             txtWalkNotes.Name = "txtWalkNotes";
             txtWalkNotes.PlaceholderText = "Optional: fuel level note, child seat, additional driver...";
-            txtWalkNotes.Size = new Size(478, 48);
+            txtWalkNotes.Size = new Size(478, 44);
             txtWalkNotes.TabIndex = 25;
             // 
             // lblWalkNotes
@@ -1466,11 +1566,87 @@ namespace FinalsCode
             lblWalkNotes.AutoSize = true;
             lblWalkNotes.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblWalkNotes.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkNotes.Location = new Point(18, 424);
+            lblWalkNotes.Location = new Point(18, 478);
             lblWalkNotes.Name = "lblWalkNotes";
             lblWalkNotes.Size = new Size(189, 15);
             lblWalkNotes.TabIndex = 24;
             lblWalkNotes.Text = "Special Request / Notes (Optional)";
+            // 
+            // lblWalkValidIdFile
+            // 
+            lblWalkValidIdFile.AutoEllipsis = true;
+            lblWalkValidIdFile.Font = new Font("Segoe UI", 8.5F);
+            lblWalkValidIdFile.ForeColor = Color.FromArgb(100, 116, 139);
+            lblWalkValidIdFile.Location = new Point(388, 446);
+            lblWalkValidIdFile.Name = "lblWalkValidIdFile";
+            lblWalkValidIdFile.Size = new Size(108, 18);
+            lblWalkValidIdFile.TabIndex = 35;
+            lblWalkValidIdFile.Text = "No file chosen";
+            // 
+            // btnWalkUploadValidId
+            // 
+            btnWalkUploadValidId.BackColor = Color.FromArgb(241, 245, 249);
+            btnWalkUploadValidId.Cursor = Cursors.Hand;
+            btnWalkUploadValidId.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnWalkUploadValidId.FlatStyle = FlatStyle.Flat;
+            btnWalkUploadValidId.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnWalkUploadValidId.ForeColor = Color.FromArgb(30, 41, 59);
+            btnWalkUploadValidId.Location = new Point(264, 440);
+            btnWalkUploadValidId.Name = "btnWalkUploadValidId";
+            btnWalkUploadValidId.Size = new Size(118, 28);
+            btnWalkUploadValidId.TabIndex = 34;
+            btnWalkUploadValidId.Text = "🪪 Upload ID";
+            btnWalkUploadValidId.UseVisualStyleBackColor = false;
+            btnWalkUploadValidId.Click += btnWalkUploadValidId_Click;
+            // 
+            // lblWalkValidIdPhoto
+            // 
+            lblWalkValidIdPhoto.AutoSize = true;
+            lblWalkValidIdPhoto.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkValidIdPhoto.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkValidIdPhoto.Location = new Point(264, 422);
+            lblWalkValidIdPhoto.Name = "lblWalkValidIdPhoto";
+            lblWalkValidIdPhoto.Size = new Size(118, 15);
+            lblWalkValidIdPhoto.TabIndex = 33;
+            lblWalkValidIdPhoto.Text = "Any Valid ID Photo *";
+            // 
+            // lblWalkLicenseFile
+            // 
+            lblWalkLicenseFile.AutoEllipsis = true;
+            lblWalkLicenseFile.Font = new Font("Segoe UI", 8.5F);
+            lblWalkLicenseFile.ForeColor = Color.FromArgb(100, 116, 139);
+            lblWalkLicenseFile.Location = new Point(142, 446);
+            lblWalkLicenseFile.Name = "lblWalkLicenseFile";
+            lblWalkLicenseFile.Size = new Size(108, 18);
+            lblWalkLicenseFile.TabIndex = 32;
+            lblWalkLicenseFile.Text = "No file chosen";
+            // 
+            // btnWalkUploadLicense
+            // 
+            btnWalkUploadLicense.BackColor = Color.FromArgb(241, 245, 249);
+            btnWalkUploadLicense.Cursor = Cursors.Hand;
+            btnWalkUploadLicense.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnWalkUploadLicense.FlatStyle = FlatStyle.Flat;
+            btnWalkUploadLicense.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnWalkUploadLicense.ForeColor = Color.FromArgb(30, 41, 59);
+            btnWalkUploadLicense.Location = new Point(18, 440);
+            btnWalkUploadLicense.Name = "btnWalkUploadLicense";
+            btnWalkUploadLicense.Size = new Size(118, 28);
+            btnWalkUploadLicense.TabIndex = 31;
+            btnWalkUploadLicense.Text = "🪪 Upload License";
+            btnWalkUploadLicense.UseVisualStyleBackColor = false;
+            btnWalkUploadLicense.Click += btnWalkUploadLicense_Click;
+            // 
+            // lblWalkDriverLicense
+            // 
+            lblWalkDriverLicense.AutoSize = true;
+            lblWalkDriverLicense.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkDriverLicense.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkDriverLicense.Location = new Point(18, 422);
+            lblWalkDriverLicense.Name = "lblWalkDriverLicense";
+            lblWalkDriverLicense.Size = new Size(134, 15);
+            lblWalkDriverLicense.TabIndex = 30;
+            lblWalkDriverLicense.Text = "Driver's License Photo *";
             // 
             // cmbWalkPaymentMethod
             // 
@@ -2413,6 +2589,12 @@ namespace FinalsCode
         private DataGridView gridResCart;
         private Button btnResRemoveCar;
         private Button btnResAddCar;
+        private Label lblResDriverLicense;
+        private Button btnResUploadLicense;
+        private Label lblResLicenseFile;
+        private Label lblResValidIdPhoto;
+        private Button btnResUploadValidId;
+        private Label lblResValidIdFile;
         private Panel panelWalkIn;
         private TableLayoutPanel walkSplitLayout;
         private Panel walkFormCard;
@@ -2458,5 +2640,11 @@ namespace FinalsCode
         private DataGridView gridWalkCart;
         private Button btnWalkRemoveCar;
         private Button btnWalkAddCar;
+        private Label lblWalkDriverLicense;
+        private Button btnWalkUploadLicense;
+        private Label lblWalkLicenseFile;
+        private Label lblWalkValidIdPhoto;
+        private Button btnWalkUploadValidId;
+        private Label lblWalkValidIdFile;
     }
 }
