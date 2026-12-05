@@ -48,16 +48,56 @@ namespace FinalsCode
 
     public static class CarRentalService
     {
-        public static string ConnectionString { get; set; } =
-             "Server=DESKTOP-FQR1QOV\\SQLEXPRESS;Database=CarRentalDB;Trusted_Connection=True;TrustServerCertificate=True;Connection Timeout=5;";
+        private static readonly string PrimaryConnectionString =
+            "Server=DESKTOP-FQR1QOV\\SQLEXPRESS;Database=CarRentalDB;Trusted_Connection=True;TrustServerCertificate=True;Connection Timeout=5;";
+
+        private static readonly string SecondaryConnectionString =
+            "Server=RIAMU\\SQLEXPRESS;Database=CarRentalDB;Trusted_Connection=True;TrustServerCertificate=True;Connection Timeout=5;";
+
+        public static string ConnectionString { get; set; } = PrimaryConnectionString;
+     private static SqlConnection OpenConnection()
+        {
+            SqlConnection con = new SqlConnection(ConnectionString);
+            try
+            {
+                con.Open();
+                return con;
+            }
+            catch
+            {
+                con.Dispose();
+
+                string fallbackConnectionString;
+                if (ConnectionString.IndexOf("RIAMU\\SQLEXPRESS", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    fallbackConnectionString = PrimaryConnectionString;
+                }
+                else
+                {
+                    fallbackConnectionString = SecondaryConnectionString;
+                }
+
+                SqlConnection fallbackCon = new SqlConnection(fallbackConnectionString);
+                try
+                {
+                    fallbackCon.Open();
+                    ConnectionString = fallbackConnectionString;
+                    return fallbackCon;
+                }
+                catch
+                {
+                    fallbackCon.Dispose();
+                    throw;
+                }
+            }
+        }
 
         public static bool EnsureDatabaseTables(out string message)
         {
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     string createCarsSql = @"
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Cars')
@@ -199,9 +239,8 @@ WHERE CarId = @CarId
             var list = new List<Car>();
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
                     using (SqlCommand cmd = new SqlCommand(query, con))
                     using (SqlDataReader reader = cmd.ExecuteReader())
                     {
@@ -232,9 +271,8 @@ WHERE CarId = @CarId
             var list = new List<Rental>();
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
                     string query = @"
 SELECT r.RentalId, r.CustomerName, r.CustomerPhone,
        ISNULL(r.CustomerEmail, '') AS CustomerEmail,
@@ -289,9 +327,8 @@ ORDER BY r.RentalId DESC";
             var stats = new DashboardStats();
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars", con))
                     {
@@ -351,9 +388,8 @@ ORDER BY r.RentalId DESC";
 
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
                     string query = "INSERT INTO Cars (Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status) VALUES (@Brand, @Model, @Category, @Plate, @Seaters, @Rate, 'Available')";
 
                     using (SqlCommand cmd = new SqlCommand(query, con))
@@ -428,9 +464,8 @@ ORDER BY r.RentalId DESC";
 
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     decimal dailyRate = 0;
                     string carName = "";
@@ -530,9 +565,8 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
         {
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     int carId = 0;
                     string status = "";
@@ -640,9 +674,8 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
         {
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     // Get the rental and check its status
                     string status = "";
@@ -722,9 +755,8 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
         {
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
 
                     int carId = 0;
                     string status = "";
@@ -842,9 +874,8 @@ ORDER BY RentDate ASC, RentalId ASC", con))
         {
             try
             {
-                using (SqlConnection con = new SqlConnection(ConnectionString))
+                using (SqlConnection con = OpenConnection())
                 {
-                    con.Open();
                     message = "Connected to CarRentalDB successfully!";
                     return true;
                 }

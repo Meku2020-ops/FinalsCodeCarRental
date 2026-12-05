@@ -1003,7 +1003,8 @@ namespace FinalsCode
             bool ok = CarRentalService.EnsureDatabaseTables(out msg);
             if (ok)
             {
-                txtDbLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] SUCCESS: " + msg + "\r\n\r\n");
+                txtConnString.Text = CarRentalService.ConnectionString;
+                txtDbLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] SUCCESS (" + CarRentalService.ConnectionString + "): " + msg + "\r\n\r\n");
                 MessageBox.Show("Connected to SQL Server and verified Cars & Rentals tables successfully!",
                     "Connection & Tables Verified", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadAllData();
