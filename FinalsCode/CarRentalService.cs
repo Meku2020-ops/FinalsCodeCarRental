@@ -46,6 +46,19 @@ namespace FinalsCode
         public decimal TotalRevenue { get; set; }
     }
 
+    // Represents one selected vehicle and its pick-up / return deadlines in a multi-car booking
+    public class BookingCartItem
+    {
+        public int CarId { get; set; }
+        public string CarName { get; set; } = "";
+        public decimal DailyRate { get; set; }
+        public DateTime PickupDate { get; set; }
+        public DateTime ReturnDate { get; set; }
+        public int TotalDays => (ReturnDate.Date - PickupDate.Date).Days;
+        public decimal Subtotal => DailyRate * TotalDays;
+        public string BookingType => (PickupDate.Date == DateTime.Today) ? "Active (Today)" : "Reserved (Advance)";
+    }
+
     public static class CarRentalService
     {
         private static readonly string PrimaryConnectionString =
@@ -215,6 +228,11 @@ IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD Speci
         // Returns true if there IS a conflict (car is NOT free for those dates).
         public static bool HasDateConflict(SqlConnection con, int carId, DateTime pickupDate, DateTime returnDate, int excludeRentalId = 0)
         {
+            return HasDateConflict(con, null, carId, pickupDate, returnDate, excludeRentalId);
+        }
+
+        public static bool HasDateConflict(SqlConnection con, SqlTransaction? tx, int carId, DateTime pickupDate, DateTime returnDate, int excludeRentalId = 0)
+        {
             string sql = @"
 SELECT COUNT(*) FROM Rentals
 WHERE CarId = @CarId
@@ -223,7 +241,7 @@ WHERE CarId = @CarId
   AND RentDate < @ReturnDate
   AND ReturnDate > @PickupDate";
 
-            using (SqlCommand cmd = new SqlCommand(sql, con))
+            using (SqlCommand cmd = new SqlCommand(sql, con, tx))
             {
                 cmd.Parameters.AddWithValue("@CarId", carId);
                 cmd.Parameters.AddWithValue("@ExcludeId", excludeRentalId);
@@ -231,6 +249,31 @@ WHERE CarId = @CarId
                 cmd.Parameters.AddWithValue("@ReturnDate", returnDate.Date);
                 int count = Convert.ToInt32(cmd.ExecuteScalar());
                 return count > 0;
+            }
+        }
+
+        // Checks availability of a car for a given date range before adding it to a multi-car list
+        public static bool IsCarFreeForDates(int carId, DateTime pickupDate, DateTime returnDate, out string message)
+        {
+            message = "";
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    if (HasDateConflict(con, null, carId, pickupDate.Date, returnDate.Date))
+                    {
+                        message = "This vehicle is already booked or rented during " +
+                                  pickupDate.ToString("MMM dd, yyyy") + " to " + returnDate.ToString("MMM dd, yyyy") +
+                                  ". Please choose different dates or another vehicle.";
+                        return false;
+                    }
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                message = "Could not verify availability: " + ex.Message;
+                return false;
             }
         }
 
@@ -439,123 +482,172 @@ ORDER BY r.RentalId DESC";
             out Rental? rental,
             out string error)
         {
-            rental = null;
-            error = "";
+            var items = new List<BookingCartItem>
+            {
+                new BookingCartItem
+                {
+                    CarId = carId,
+                    PickupDate = pickupDate.Date,
+                    ReturnDate = returnDate.Date
+                }
+            };
 
-            DateTime rentDate = pickupDate.Date;
-            DateTime dueDate = returnDate.Date;
-            int days = (dueDate - rentDate).Days;
+            bool ok = BookMultipleCars(
+                customerName, customerPhone, customerEmail, idType, customerAddress,
+                items, pickupLocation, paymentMethod, specialRequest,
+                out List<Rental> rentals, out error);
+
+            rental = ok && rentals.Count > 0 ? rentals[0] : null;
+            return ok;
+        }
+
+        // Books one or multiple vehicles for a customer, each with its own pick-up and return deadline
+        public static bool BookMultipleCars(
+            string customerName,
+            string customerPhone,
+            string customerEmail,
+            string idType,
+            string customerAddress,
+            List<BookingCartItem> items,
+            string pickupLocation,
+            string paymentMethod,
+            string specialRequest,
+            out List<Rental> rentals,
+            out string error)
+        {
+            rentals = new List<Rental>();
+            error = "";
 
             if (string.IsNullOrWhiteSpace(customerName))
             {
                 error = "Customer name is required.";
                 return false;
             }
-            if (rentDate < DateTime.Today)
+            if (items == null || items.Count == 0)
             {
-                error = "Pick-up date cannot be in the past.";
-                return false;
-            }
-            if (days < 1)
-            {
-                error = "Return date must be at least 1 day after the pick-up date.";
+                error = "Please select at least one vehicle with pick-up and return dates.";
                 return false;
             }
 
             try
             {
                 using (SqlConnection con = OpenConnection())
+                using (SqlTransaction tx = con.BeginTransaction())
                 {
-
-                    decimal dailyRate = 0;
-                    string carName = "";
-
-                    using (SqlCommand selectCmd = new SqlCommand("SELECT Brand + ' ' + Model AS CarName, DailyRate FROM Cars WHERE CarId = @CarId", con))
+                    foreach (BookingCartItem item in items)
                     {
-                        selectCmd.Parameters.AddWithValue("@CarId", carId);
-                        using (SqlDataReader reader = selectCmd.ExecuteReader())
+                        DateTime rentDate = item.PickupDate.Date;
+                        DateTime dueDate = item.ReturnDate.Date;
+                        int days = (dueDate - rentDate).Days;
+
+                        if (rentDate < DateTime.Today)
                         {
-                            if (!reader.Read())
-                            {
-                                error = "Selected car does not exist.";
-                                return false;
-                            }
-                            carName = reader["CarName"].ToString()!;
-                            dailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                            tx.Rollback();
+                            error = "Pick-up date cannot be in the past.";
+                            return false;
                         }
-                    }
+                        if (days < 1)
+                        {
+                            tx.Rollback();
+                            error = "Return date must be at least 1 day after the pick-up date.";
+                            return false;
+                        }
 
-                    // Check for date conflicts — allows advance booking if dates don't overlap
-                    if (HasDateConflict(con, carId, rentDate, dueDate))
-                    {
-                        error = "'" + carName + "' is already booked or rented for the selected dates.\n\nPlease choose different dates or select another vehicle.";
-                        return false;
-                    }
+                        decimal dailyRate = 0;
+                        string carName = "";
 
-                    decimal totalCost = dailyRate * days;
+                        using (SqlCommand selectCmd = new SqlCommand(
+                            "SELECT Brand + ' ' + Model AS CarName, DailyRate FROM Cars WHERE CarId = @CarId", con, tx))
+                        {
+                            selectCmd.Parameters.AddWithValue("@CarId", item.CarId);
+                            using (SqlDataReader reader = selectCmd.ExecuteReader())
+                            {
+                                if (!reader.Read())
+                                {
+                                    tx.Rollback();
+                                    error = "Selected car (ID " + item.CarId + ") does not exist.";
+                                    return false;
+                                }
+                                carName = reader["CarName"].ToString()!;
+                                dailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                            }
+                        }
 
-                    // If the pickup date is today, reserve as 'Active'; if it's future, mark as 'Reserved'
-                    string reservationStatus = (rentDate == DateTime.Today) ? "Active" : "Reserved";
+                        // Check for date conflicts against existing bookings and earlier items in this batch
+                        if (HasDateConflict(con, tx, item.CarId, rentDate, dueDate))
+                        {
+                            tx.Rollback();
+                            error = "'" + carName + "' is already booked or rented for " +
+                                    rentDate.ToString("MMM dd, yyyy") + " → " + dueDate.ToString("MMM dd, yyyy") +
+                                    ".\n\nPlease choose different dates or remove the conflicting schedule.";
+                            return false;
+                        }
 
-                    string insertSql = @"
+                        decimal totalCost = dailyRate * days;
+                        string reservationStatus = (rentDate == DateTime.Today) ? "Active" : "Reserved";
+
+                        string insertSql = @"
 INSERT INTO Rentals (CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress, CarId, RentDate, ReturnDate, TotalDays, TotalCost, PickupLocation, PaymentMethod, SpecialRequest, Status)
 VALUES (@Name, @Phone, @Email, @IdType, @Address, @CarId, @RentDate, @ReturnDate, @Days, @Cost, @PickupLocation, @PaymentMethod, @SpecialRequest, @Status);
 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
-                    int newRentalId;
-                    using (SqlCommand insertCmd = new SqlCommand(insertSql, con))
-                    {
-                        insertCmd.Parameters.AddWithValue("@Name", customerName.Trim());
-                        insertCmd.Parameters.AddWithValue("@Phone", customerPhone.Trim());
-                        insertCmd.Parameters.AddWithValue("@Email", customerEmail.Trim());
-                        insertCmd.Parameters.AddWithValue("@IdType", idType.Trim());
-                        insertCmd.Parameters.AddWithValue("@Address", customerAddress.Trim());
-                        insertCmd.Parameters.AddWithValue("@CarId", carId);
-                        insertCmd.Parameters.AddWithValue("@RentDate", rentDate);
-                        insertCmd.Parameters.AddWithValue("@ReturnDate", dueDate);
-                        insertCmd.Parameters.AddWithValue("@Days", days);
-                        insertCmd.Parameters.AddWithValue("@Cost", totalCost);
-                        insertCmd.Parameters.AddWithValue("@PickupLocation", pickupLocation.Trim());
-                        insertCmd.Parameters.AddWithValue("@PaymentMethod", paymentMethod.Trim());
-                        insertCmd.Parameters.AddWithValue("@SpecialRequest", specialRequest.Trim());
-                        insertCmd.Parameters.AddWithValue("@Status", reservationStatus);
-                        newRentalId = Convert.ToInt32(insertCmd.ExecuteScalar());
-                    }
-
-                    // Only mark car as 'Rented' in Cars table if this is an immediate booking (today)
-                    // For advance/future reservations, the car's Cars.Status stays as-is
-                    if (reservationStatus == "Active")
-                    {
-                        using (SqlCommand updateCmd = new SqlCommand("UPDATE Cars SET Status = 'Rented' WHERE CarId = @CarId", con))
+                        int newRentalId;
+                        using (SqlCommand insertCmd = new SqlCommand(insertSql, con, tx))
                         {
-                            updateCmd.Parameters.AddWithValue("@CarId", carId);
-                            updateCmd.ExecuteNonQuery();
+                            insertCmd.Parameters.AddWithValue("@Name", customerName.Trim());
+                            insertCmd.Parameters.AddWithValue("@Phone", customerPhone.Trim());
+                            insertCmd.Parameters.AddWithValue("@Email", customerEmail.Trim());
+                            insertCmd.Parameters.AddWithValue("@IdType", idType.Trim());
+                            insertCmd.Parameters.AddWithValue("@Address", customerAddress.Trim());
+                            insertCmd.Parameters.AddWithValue("@CarId", item.CarId);
+                            insertCmd.Parameters.AddWithValue("@RentDate", rentDate);
+                            insertCmd.Parameters.AddWithValue("@ReturnDate", dueDate);
+                            insertCmd.Parameters.AddWithValue("@Days", days);
+                            insertCmd.Parameters.AddWithValue("@Cost", totalCost);
+                            insertCmd.Parameters.AddWithValue("@PickupLocation", pickupLocation.Trim());
+                            insertCmd.Parameters.AddWithValue("@PaymentMethod", paymentMethod.Trim());
+                            insertCmd.Parameters.AddWithValue("@SpecialRequest", specialRequest.Trim());
+                            insertCmd.Parameters.AddWithValue("@Status", reservationStatus);
+                            newRentalId = Convert.ToInt32(insertCmd.ExecuteScalar());
                         }
+
+                        // Mark car as 'Rented' only if this rental starts today
+                        if (reservationStatus == "Active")
+                        {
+                            using (SqlCommand updateCmd = new SqlCommand("UPDATE Cars SET Status = 'Rented' WHERE CarId = @CarId", con, tx))
+                            {
+                                updateCmd.Parameters.AddWithValue("@CarId", item.CarId);
+                                updateCmd.ExecuteNonQuery();
+                            }
+                        }
+
+                        Rental rental = new Rental();
+                        rental.RentalId = newRentalId;
+                        rental.CustomerName = customerName.Trim();
+                        rental.CustomerPhone = customerPhone.Trim();
+                        rental.CustomerEmail = customerEmail.Trim();
+                        rental.IdType = idType.Trim();
+                        rental.CustomerAddress = customerAddress.Trim();
+                        rental.CarId = item.CarId;
+                        rental.CarName = carName;
+                        rental.RentDate = rentDate;
+                        rental.ReturnDate = dueDate;
+                        rental.TotalDays = days;
+                        rental.TotalCost = totalCost;
+                        rental.PickupLocation = pickupLocation.Trim();
+                        rental.PaymentMethod = paymentMethod.Trim();
+                        rental.SpecialRequest = specialRequest.Trim();
+                        rental.Status = reservationStatus;
+                        rentals.Add(rental);
                     }
 
-                    rental = new Rental();
-                    rental.RentalId = newRentalId;
-                    rental.CustomerName = customerName.Trim();
-                    rental.CustomerPhone = customerPhone.Trim();
-                    rental.CustomerEmail = customerEmail.Trim();
-                    rental.IdType = idType.Trim();
-                    rental.CustomerAddress = customerAddress.Trim();
-                    rental.CarId = carId;
-                    rental.CarName = carName;
-                    rental.RentDate = rentDate;
-                    rental.ReturnDate = dueDate;
-                    rental.TotalDays = days;
-                    rental.TotalCost = totalCost;
-                    rental.PickupLocation = pickupLocation.Trim();
-                    rental.PaymentMethod = paymentMethod.Trim();
-                    rental.SpecialRequest = specialRequest.Trim();
-                    rental.Status = reservationStatus;
-
+                    tx.Commit();
                     return true;
                 }
             }
             catch (Exception ex)
             {
+                rentals.Clear();
                 error = ex.Message;
                 return false;
             }

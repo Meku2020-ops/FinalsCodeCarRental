@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -8,6 +9,8 @@ namespace FinalsCode
     {
         private readonly System.Windows.Forms.Timer _clockTimer;
         private bool _isUpdatingDates;
+        private readonly List<BookingCartItem> _resCart = new List<BookingCartItem>();
+        private readonly List<BookingCartItem> _walkCart = new List<BookingCartItem>();
 
         public DashboardForm()
         {
@@ -131,6 +134,26 @@ namespace FinalsCode
             gridRentals.Columns.Add("PickupLocation", "Pick-up Location");
             gridRentals.Columns.Add("PaymentMethod", "Payment");
             gridRentals.Columns.Add("Status", "Status");
+
+            SetupCartGrid(gridResCart);
+            SetupCartGrid(gridWalkCart);
+        }
+
+        private void SetupCartGrid(DataGridView grid)
+        {
+            StyleGrid(grid);
+            grid.RowTemplate.Height = 28;
+            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold);
+            grid.DefaultCellStyle.Font = new Font("Segoe UI", 8F);
+            grid.Columns.Clear();
+            int colVehicle = grid.Columns.Add("Vehicle", "Vehicle");
+            int colPickup = grid.Columns.Add("Pickup", "Pick-up");
+            int colReturn = grid.Columns.Add("Return", "Return");
+            int colSubtotal = grid.Columns.Add("Subtotal", "Subtotal");
+            grid.Columns[colVehicle].FillWeight = 38;
+            grid.Columns[colPickup].FillWeight = 20;
+            grid.Columns[colReturn].FillWeight = 20;
+            grid.Columns[colSubtotal].FillWeight = 22;
         }
 
         public void LoadAllData()
@@ -340,8 +363,25 @@ namespace FinalsCode
             DateTimePicker returnPicker,
             Label vehicleLabel,
             Label scheduleLabel,
-            Label totalLabel)
+            Label totalLabel,
+            List<BookingCartItem> cart)
         {
+            if (cart.Count > 0)
+            {
+                decimal grandTotal = 0;
+                int totalDays = 0;
+                foreach (var item in cart)
+                {
+                    grandTotal += item.Subtotal;
+                    totalDays += item.TotalDays;
+                }
+
+                vehicleLabel.Text = "🚘 " + cart.Count + " vehicle(s) in list (each with own deadline)";
+                scheduleLabel.Text = "Total combined rental days: " + totalDays + " day/s across " + cart.Count + " booking(s)";
+                totalLabel.Text = "₱" + grandTotal.ToString("N2");
+                return;
+            }
+
             Car? selectedCar = carCombo.SelectedItem as Car;
             if (selectedCar != null)
             {
@@ -373,14 +413,150 @@ namespace FinalsCode
         {
             RecalculateBookingCost(
                 cmbResCar, numResDays, dtpResPickupDate, dtpResReturnDate,
-                lblResVehicleSummary, lblResScheduleSummary, lblResTotalAmount);
+                lblResVehicleSummary, lblResScheduleSummary, lblResTotalAmount, _resCart);
         }
 
         private void RecalculateWalkInCost()
         {
             RecalculateBookingCost(
                 cmbWalkCar, numWalkDays, dtpWalkPickupDate, dtpWalkReturnDate,
-                lblWalkVehicleSummary, lblWalkScheduleSummary, lblWalkTotalAmount);
+                lblWalkVehicleSummary, lblWalkScheduleSummary, lblWalkTotalAmount, _walkCart);
+        }
+
+        private void RefreshCartGrid(List<BookingCartItem> cart, DataGridView grid, Label titleLabel)
+        {
+            grid.Rows.Clear();
+            foreach (var item in cart)
+            {
+                grid.Rows.Add(
+                    item.CarName,
+                    item.PickupDate.ToString("MMM dd"),
+                    item.ReturnDate.ToString("MMM dd"),
+                    "₱" + item.Subtotal.ToString("N0")
+                );
+            }
+            titleLabel.Text = "🚘 Selected Cars & Deadlines (" + cart.Count + ")";
+        }
+
+        private void AddCarToCart(
+            ComboBox carCombo,
+            DateTime pickupDate,
+            DateTime returnDate,
+            List<BookingCartItem> cart,
+            DataGridView cartGrid,
+            Label cartTitleLabel,
+            Label feedbackLabel,
+            bool allowSameCarDifferentDates)
+        {
+            Car? selectedCar = carCombo.SelectedItem as Car;
+            if (selectedCar == null)
+            {
+                MessageBox.Show("Please select a vehicle first.", "Selection Required",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            DateTime pickup = pickupDate.Date;
+            DateTime due = returnDate.Date;
+            if ((due - pickup).Days < 1)
+            {
+                MessageBox.Show("Return date must be at least 1 day after the pick-up date.", "Invalid Dates",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Check conflicts with vehicles already added to this booking list
+            foreach (var existing in cart)
+            {
+                if (existing.CarId == selectedCar.Id)
+                {
+                    if (!allowSameCarDifferentDates)
+                    {
+                        MessageBox.Show("'" + selectedCar.Brand + " " + selectedCar.Model + "' is already in your walk-in list for today.",
+                            "Already Added", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    bool overlaps = existing.PickupDate < due && existing.ReturnDate > pickup;
+                    if (overlaps)
+                    {
+                        MessageBox.Show(
+                            "'" + selectedCar.Brand + " " + selectedCar.Model + "' is already in your selected list for overlapping dates (" +
+                            existing.PickupDate.ToString("MMM dd") + " → " + existing.ReturnDate.ToString("MMM dd") + ").\n\n" +
+                            "Pick non-overlapping dates to add another reservation for this same car.",
+                            "Schedule Overlap", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                }
+            }
+
+            // Check conflicts in SQL Server before adding to the list
+            string conflictMsg;
+            if (!CarRentalService.IsCarFreeForDates(selectedCar.Id, pickup, due, out conflictMsg))
+            {
+                MessageBox.Show(conflictMsg, "Date Conflict", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            BookingCartItem newItem = new BookingCartItem
+            {
+                CarId = selectedCar.Id,
+                CarName = selectedCar.Brand + " " + selectedCar.Model,
+                DailyRate = selectedCar.DailyRate,
+                PickupDate = pickup,
+                ReturnDate = due
+            };
+            cart.Add(newItem);
+
+            RefreshCartGrid(cart, cartGrid, cartTitleLabel);
+            feedbackLabel.ForeColor = Color.FromArgb(37, 99, 235);
+            feedbackLabel.Text = "✔ Added " + newItem.CarName + " (" + pickup.ToString("MMM dd") + " → " + due.ToString("MMM dd") + "). Add another car/deadline or Confirm.";
+        }
+
+        private void RemoveSelectedCartItem(List<BookingCartItem> cart, DataGridView grid, Label titleLabel, Label feedbackLabel)
+        {
+            if (grid.SelectedRows.Count == 0)
+            {
+                MessageBox.Show("Please select a vehicle row in the list to remove.", "Selection Required",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            int idx = grid.SelectedRows[0].Index;
+            if (idx >= 0 && idx < cart.Count)
+            {
+                string removedName = cart[idx].CarName;
+                cart.RemoveAt(idx);
+                RefreshCartGrid(cart, grid, titleLabel);
+                feedbackLabel.ForeColor = Color.Gray;
+                feedbackLabel.Text = "Removed " + removedName + " from the selected list.";
+            }
+        }
+
+        private void btnResAddCar_Click(object sender, EventArgs e)
+        {
+            AddCarToCart(cmbResCar, dtpResPickupDate.Value, dtpResReturnDate.Value,
+                _resCart, gridResCart, lblResCartTitle, lblResFeedback, true);
+            RecalculateReservationCost();
+        }
+
+        private void btnResRemoveCar_Click(object sender, EventArgs e)
+        {
+            RemoveSelectedCartItem(_resCart, gridResCart, lblResCartTitle, lblResFeedback);
+            RecalculateReservationCost();
+        }
+
+        private void btnWalkAddCar_Click(object sender, EventArgs e)
+        {
+            AddCarToCart(cmbWalkCar, DateTime.Today, dtpWalkReturnDate.Value,
+                _walkCart, gridWalkCart, lblWalkCartTitle, lblWalkFeedback, false);
+            RecalculateWalkInCost();
+        }
+
+        private void btnWalkRemoveCar_Click(object sender, EventArgs e)
+        {
+            RemoveSelectedCartItem(_walkCart, gridWalkCart, lblWalkCartTitle, lblWalkFeedback);
+            RecalculateWalkInCost();
         }
 
         private void SyncDatesFromPickup(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
@@ -523,6 +699,8 @@ namespace FinalsCode
 
         private void ClearReservationForm()
         {
+            _resCart.Clear();
+            RefreshCartGrid(_resCart, gridResCart, lblResCartTitle);
             ClearBookingInputs(
                 txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
                 txtResAddress, txtResNotes, cmbResPickupLocation, cmbResPaymentMethod,
@@ -532,6 +710,8 @@ namespace FinalsCode
 
         private void ClearWalkInForm()
         {
+            _walkCart.Clear();
+            RefreshCartGrid(_walkCart, gridWalkCart, lblWalkCartTitle);
             ClearBookingInputs(
                 txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
                 txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
@@ -594,12 +774,26 @@ namespace FinalsCode
 
         private void btnResSubmit_Click(object sender, EventArgs e)
         {
-            Car? selectedCar = cmbResCar.SelectedItem as Car;
-            if (selectedCar == null)
+            var itemsToBook = new List<BookingCartItem>(_resCart);
+
+            // If user didn't click Add Vehicle first, use the currently selected car & dates
+            if (itemsToBook.Count == 0)
             {
-                MessageBox.Show("Please select an available vehicle first.", "Selection Required",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                Car? selectedCar = cmbResCar.SelectedItem as Car;
+                if (selectedCar == null)
+                {
+                    MessageBox.Show("Please select an available vehicle first.", "Selection Required",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                itemsToBook.Add(new BookingCartItem
+                {
+                    CarId = selectedCar.Id,
+                    CarName = selectedCar.Brand + " " + selectedCar.Model,
+                    DailyRate = selectedCar.DailyRate,
+                    PickupDate = dtpResPickupDate.Value.Date,
+                    ReturnDate = dtpResReturnDate.Value.Date
+                });
             }
 
             if (!ValidateCustomerFields(txtResCustName, txtResPhone, cmbResIdType, out string name, out string phone, out string idType))
@@ -612,36 +806,34 @@ namespace FinalsCode
             string pickupLocation = cmbResPickupLocation.SelectedItem?.ToString() ?? "Main Office (Showroom)";
             string paymentMethod = cmbResPaymentMethod.SelectedItem?.ToString() ?? "Cash";
             string notes = txtResNotes.Text.Trim();
-            DateTime pickupDate = dtpResPickupDate.Value.Date;
-            DateTime returnDate = dtpResReturnDate.Value.Date;
 
-            Rental? rental;
+            List<Rental> rentals;
             string error;
-            bool success = CarRentalService.BookCar(
+            bool success = CarRentalService.BookMultipleCars(
                 name, phone, email, idType, address,
-                selectedCar.Id, pickupDate, returnDate,
-                pickupLocation, paymentMethod, notes,
-                out rental, out error);
+                itemsToBook, pickupLocation, paymentMethod, notes,
+                out rentals, out error);
 
-            if (success && rental != null)
+            if (success && rentals.Count > 0)
             {
-                lblResFeedback.ForeColor = Color.Green;
-                lblResFeedback.Text = "✔ Reservation #" + rental.RentalId + " saved in SQL Server for " + rental.CustomerName + "!";
+                decimal grandTotal = 0;
+                string details = "";
+                foreach (var r in rentals)
+                {
+                    grandTotal += r.TotalCost;
+                    string tag = r.Status == "Reserved" ? "Reserved" : "Active";
+                    details += "• #" + r.RentalId + " — " + r.CarName + " (" + r.RentDate.ToString("MMM dd") + " → " + r.ReturnDate.ToString("MMM dd") + ", " + tag + ") = ₱" + r.TotalCost.ToString("N2") + "\n";
+                }
 
-                // Show different message for advance (future) vs immediate (today) booking
-                string bookingType = rental.Status == "Reserved" ? "ADVANCE RESERVATION (Future Date)" : "ACTIVE BOOKING (Starts Today)";
+                lblResFeedback.ForeColor = Color.Green;
+                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved in SQL Server for " + name + "!";
 
                 MessageBox.Show(
-                    "Reservation Saved to SQL Database!\n\n" +
-                    "Booking Type: " + bookingType + "\n" +
-                    "Reservation ID: #" + rental.RentalId + "\n" +
-                    "Customer: " + rental.CustomerName + "\n" +
-                    "Valid ID: " + rental.IdType + "\n" +
-                    "Vehicle: " + rental.CarName + "\n" +
-                    "Pick-up: " + rental.RentDate.ToString("yyyy-MM-dd") + " (" + rental.PickupLocation + ")\n" +
-                    "Return: " + rental.ReturnDate.ToString("yyyy-MM-dd") + " (" + rental.TotalDays + " days)\n" +
-                    "Payment Method: " + rental.PaymentMethod + "\n" +
-                    "Total Amount: ₱" + rental.TotalCost.ToString("F2"),
+                    rentals.Count + " Reservation(s) Saved to SQL Database!\n\n" +
+                    "Customer: " + name + " (" + idType + ")\n" +
+                    "Location: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
+                    details + "\n" +
+                    "Grand Total: ₱" + grandTotal.ToString("N2"),
                     "Reservation Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearReservationForm();
@@ -658,12 +850,26 @@ namespace FinalsCode
 
         private void btnWalkSubmit_Click(object sender, EventArgs e)
         {
-            Car? selectedCar = cmbWalkCar.SelectedItem as Car;
-            if (selectedCar == null)
+            var itemsToBook = new List<BookingCartItem>(_walkCart);
+
+            // If user didn't click Add Vehicle first, use the currently selected car & return deadline
+            if (itemsToBook.Count == 0)
             {
-                MessageBox.Show("No ready available vehicle is selected for walk-in release.", "Selection Required",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                Car? selectedCar = cmbWalkCar.SelectedItem as Car;
+                if (selectedCar == null)
+                {
+                    MessageBox.Show("No ready available vehicle is selected for walk-in release.", "Selection Required",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                itemsToBook.Add(new BookingCartItem
+                {
+                    CarId = selectedCar.Id,
+                    CarName = selectedCar.Brand + " " + selectedCar.Model,
+                    DailyRate = selectedCar.DailyRate,
+                    PickupDate = DateTime.Today,
+                    ReturnDate = dtpWalkReturnDate.Value.Date
+                });
             }
 
             if (!ValidateCustomerFields(txtWalkCustName, txtWalkPhone, cmbWalkIdType, out string name, out string phone, out string idType))
@@ -676,32 +882,33 @@ namespace FinalsCode
             string pickupLocation = cmbWalkPickupLocation.SelectedItem?.ToString() ?? "Walk-In (Main Office)";
             string paymentMethod = cmbWalkPaymentMethod.SelectedItem?.ToString() ?? "Cash";
             string notes = txtWalkNotes.Text.Trim();
-            DateTime pickupDate = DateTime.Today;
-            DateTime returnDate = dtpWalkReturnDate.Value.Date;
 
-            Rental? rental;
+            List<Rental> rentals;
             string error;
-            bool success = CarRentalService.BookCar(
+            bool success = CarRentalService.BookMultipleCars(
                 name, phone, email, idType, address,
-                selectedCar.Id, pickupDate, returnDate,
-                pickupLocation, paymentMethod, notes,
-                out rental, out error);
+                itemsToBook, pickupLocation, paymentMethod, notes,
+                out rentals, out error);
 
-            if (success && rental != null)
+            if (success && rentals.Count > 0)
             {
+                decimal grandTotal = 0;
+                string details = "";
+                foreach (var r in rentals)
+                {
+                    grandTotal += r.TotalCost;
+                    details += "• #" + r.RentalId + " — " + r.CarName + " (Return: " + r.ReturnDate.ToString("MMM dd") + ", " + r.TotalDays + "d) = ₱" + r.TotalCost.ToString("N2") + "\n";
+                }
+
                 lblWalkFeedback.ForeColor = Color.Green;
-                lblWalkFeedback.Text = "✔ Walk-in Rental #" + rental.RentalId + " active! " + rental.CarName + " released to " + rental.CustomerName + ".";
+                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active! Released to " + name + ".";
 
                 MessageBox.Show(
-                    "Walk-In Rental Saved & Vehicle Released!\n\n" +
-                    "Rental ID: #" + rental.RentalId + "\n" +
-                    "Customer: " + rental.CustomerName + "\n" +
-                    "Valid ID: " + rental.IdType + "\n" +
-                    "Vehicle: " + rental.CarName + "\n" +
-                    "Start Date: " + rental.RentDate.ToString("yyyy-MM-dd") + " (" + rental.PickupLocation + ")\n" +
-                    "Return Date: " + rental.ReturnDate.ToString("yyyy-MM-dd") + " (" + rental.TotalDays + " days)\n" +
-                    "Payment Method: " + rental.PaymentMethod + "\n" +
-                    "Total Amount: ₱" + rental.TotalCost.ToString("F2"),
+                    rentals.Count + " Walk-In Rental(s) Saved & Released!\n\n" +
+                    "Customer: " + name + " (" + idType + ")\n" +
+                    "Branch: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
+                    details + "\n" +
+                    "Grand Total: ₱" + grandTotal.ToString("N2"),
                     "Walk-In Rental Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearWalkInForm();

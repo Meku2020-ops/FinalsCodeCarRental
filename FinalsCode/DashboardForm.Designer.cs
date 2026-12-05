@@ -53,6 +53,9 @@ namespace FinalsCode
             panelReservation = new Panel();
             resSplitLayout = new TableLayoutPanel();
             resSummaryCard = new Panel();
+            btnResRemoveCar = new Button();
+            gridResCart = new DataGridView();
+            lblResCartTitle = new Label();
             resCostBox = new Panel();
             lblResTotalAmount = new Label();
             lblResScheduleSummary = new Label();
@@ -68,6 +71,7 @@ namespace FinalsCode
             lblResPaymentMethod = new Label();
             cmbResPickupLocation = new ComboBox();
             lblResPickupLocation = new Label();
+            btnResAddCar = new Button();
             numResDays = new NumericUpDown();
             lblResDays = new Label();
             dtpResReturnDate = new DateTimePicker();
@@ -91,6 +95,9 @@ namespace FinalsCode
             panelWalkIn = new Panel();
             walkSplitLayout = new TableLayoutPanel();
             walkSummaryCard = new Panel();
+            btnWalkRemoveCar = new Button();
+            gridWalkCart = new DataGridView();
+            lblWalkCartTitle = new Label();
             walkInfoBox = new Panel();
             lblWalkInfoBody = new Label();
             lblWalkInfoTitle = new Label();
@@ -109,6 +116,7 @@ namespace FinalsCode
             lblWalkPaymentMethod = new Label();
             cmbWalkPickupLocation = new ComboBox();
             lblWalkPickupLocation = new Label();
+            btnWalkAddCar = new Button();
             numWalkDays = new NumericUpDown();
             lblWalkDays = new Label();
             dtpWalkReturnDate = new DateTimePicker();
@@ -182,12 +190,14 @@ namespace FinalsCode
             panelReservation.SuspendLayout();
             resSplitLayout.SuspendLayout();
             resSummaryCard.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridResCart).BeginInit();
             resCostBox.SuspendLayout();
             resFormCard.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numResDays).BeginInit();
             panelWalkIn.SuspendLayout();
             walkSplitLayout.SuspendLayout();
             walkSummaryCard.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridWalkCart).BeginInit();
             walkInfoBox.SuspendLayout();
             walkCostBox.SuspendLayout();
             walkFormCard.SuspendLayout();
@@ -684,6 +694,9 @@ namespace FinalsCode
             // resSummaryCard
             // 
             resSummaryCard.BackColor = Color.White;
+            resSummaryCard.Controls.Add(btnResRemoveCar);
+            resSummaryCard.Controls.Add(gridResCart);
+            resSummaryCard.Controls.Add(lblResCartTitle);
             resSummaryCard.Controls.Add(resCostBox);
             resSummaryCard.Controls.Add(lblResSummaryTitle);
             resSummaryCard.Dock = DockStyle.Fill;
@@ -693,6 +706,52 @@ namespace FinalsCode
             resSummaryCard.Padding = new Padding(18);
             resSummaryCard.Size = new Size(294, 634);
             resSummaryCard.TabIndex = 1;
+            // 
+            // btnResRemoveCar
+            // 
+            btnResRemoveCar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            btnResRemoveCar.BackColor = Color.FromArgb(254, 226, 226);
+            btnResRemoveCar.Cursor = Cursors.Hand;
+            btnResRemoveCar.FlatAppearance.BorderSize = 0;
+            btnResRemoveCar.FlatStyle = FlatStyle.Flat;
+            btnResRemoveCar.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnResRemoveCar.ForeColor = Color.FromArgb(185, 28, 28);
+            btnResRemoveCar.Location = new Point(18, 580);
+            btnResRemoveCar.Name = "btnResRemoveCar";
+            btnResRemoveCar.Size = new Size(258, 36);
+            btnResRemoveCar.TabIndex = 4;
+            btnResRemoveCar.Text = "🗑 Remove Selected Vehicle";
+            btnResRemoveCar.UseVisualStyleBackColor = false;
+            btnResRemoveCar.Click += btnResRemoveCar_Click;
+            // 
+            // gridResCart
+            // 
+            gridResCart.AllowUserToAddRows = false;
+            gridResCart.AllowUserToDeleteRows = false;
+            gridResCart.AllowUserToResizeRows = false;
+            gridResCart.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            gridResCart.BackgroundColor = Color.FromArgb(248, 250, 252);
+            gridResCart.BorderStyle = BorderStyle.FixedSingle;
+            gridResCart.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            gridResCart.Location = new Point(18, 212);
+            gridResCart.MultiSelect = false;
+            gridResCart.Name = "gridResCart";
+            gridResCart.ReadOnly = true;
+            gridResCart.RowHeadersVisible = false;
+            gridResCart.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridResCart.Size = new Size(258, 358);
+            gridResCart.TabIndex = 3;
+            // 
+            // lblResCartTitle
+            // 
+            lblResCartTitle.AutoSize = true;
+            lblResCartTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblResCartTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblResCartTitle.Location = new Point(18, 188);
+            lblResCartTitle.Name = "lblResCartTitle";
+            lblResCartTitle.Size = new Size(212, 17);
+            lblResCartTitle.TabIndex = 2;
+            lblResCartTitle.Text = "🚘 Selected Cars & Deadlines (0)";
             // 
             // resCostBox
             // 
@@ -705,7 +764,7 @@ namespace FinalsCode
             resCostBox.Location = new Point(18, 48);
             resCostBox.Name = "resCostBox";
             resCostBox.Padding = new Padding(12);
-            resCostBox.Size = new Size(280, 128);
+            resCostBox.Size = new Size(258, 128);
             resCostBox.TabIndex = 1;
             // 
             // lblResTotalAmount
@@ -765,6 +824,7 @@ namespace FinalsCode
             resFormCard.Controls.Add(lblResPaymentMethod);
             resFormCard.Controls.Add(cmbResPickupLocation);
             resFormCard.Controls.Add(lblResPickupLocation);
+            resFormCard.Controls.Add(btnResAddCar);
             resFormCard.Controls.Add(numResDays);
             resFormCard.Controls.Add(lblResDays);
             resFormCard.Controls.Add(dtpResReturnDate);
@@ -797,7 +857,7 @@ namespace FinalsCode
             // 
             lblResFeedback.Font = new Font("Segoe UI", 8.5F);
             lblResFeedback.ForeColor = Color.FromArgb(100, 116, 139);
-            lblResFeedback.Location = new Point(18, 514);
+            lblResFeedback.Location = new Point(18, 558);
             lblResFeedback.Name = "lblResFeedback";
             lblResFeedback.Size = new Size(478, 36);
             lblResFeedback.TabIndex = 29;
@@ -811,7 +871,7 @@ namespace FinalsCode
             btnResClear.FlatStyle = FlatStyle.Flat;
             btnResClear.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
             btnResClear.ForeColor = Color.FromArgb(51, 65, 85);
-            btnResClear.Location = new Point(350, 462);
+            btnResClear.Location = new Point(350, 506);
             btnResClear.Name = "btnResClear";
             btnResClear.Size = new Size(146, 42);
             btnResClear.TabIndex = 28;
@@ -827,7 +887,7 @@ namespace FinalsCode
             btnResSubmit.FlatStyle = FlatStyle.Flat;
             btnResSubmit.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnResSubmit.ForeColor = Color.White;
-            btnResSubmit.Location = new Point(18, 462);
+            btnResSubmit.Location = new Point(18, 506);
             btnResSubmit.Name = "btnResSubmit";
             btnResSubmit.Size = new Size(320, 42);
             btnResSubmit.TabIndex = 27;
@@ -838,7 +898,7 @@ namespace FinalsCode
             // txtResNotes
             // 
             txtResNotes.Font = new Font("Segoe UI", 9.5F);
-            txtResNotes.Location = new Point(18, 398);
+            txtResNotes.Location = new Point(18, 442);
             txtResNotes.Multiline = true;
             txtResNotes.Name = "txtResNotes";
             txtResNotes.PlaceholderText = "Optional: child seat, delivery instructions, preferred pick-up time...";
@@ -850,7 +910,7 @@ namespace FinalsCode
             lblResNotes.AutoSize = true;
             lblResNotes.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblResNotes.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResNotes.Location = new Point(18, 380);
+            lblResNotes.Location = new Point(18, 424);
             lblResNotes.Name = "lblResNotes";
             lblResNotes.Size = new Size(189, 15);
             lblResNotes.TabIndex = 24;
@@ -862,7 +922,7 @@ namespace FinalsCode
             cmbResPaymentMethod.Font = new Font("Segoe UI", 9.5F);
             cmbResPaymentMethod.FormattingEnabled = true;
             cmbResPaymentMethod.Items.AddRange(new object[] { "Cash", "GCash", "Credit / Debit Card", "Bank Transfer" });
-            cmbResPaymentMethod.Location = new Point(264, 345);
+            cmbResPaymentMethod.Location = new Point(264, 389);
             cmbResPaymentMethod.Name = "cmbResPaymentMethod";
             cmbResPaymentMethod.Size = new Size(232, 25);
             cmbResPaymentMethod.TabIndex = 23;
@@ -872,7 +932,7 @@ namespace FinalsCode
             lblResPaymentMethod.AutoSize = true;
             lblResPaymentMethod.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblResPaymentMethod.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResPaymentMethod.Location = new Point(264, 327);
+            lblResPaymentMethod.Location = new Point(264, 371);
             lblResPaymentMethod.Name = "lblResPaymentMethod";
             lblResPaymentMethod.Size = new Size(107, 15);
             lblResPaymentMethod.TabIndex = 22;
@@ -884,7 +944,7 @@ namespace FinalsCode
             cmbResPickupLocation.Font = new Font("Segoe UI", 9.5F);
             cmbResPickupLocation.FormattingEnabled = true;
             cmbResPickupLocation.Items.AddRange(new object[] { "Main Office (Showroom)", "Airport Terminal", "Downtown Branch", "Hotel / Home Delivery" });
-            cmbResPickupLocation.Location = new Point(18, 345);
+            cmbResPickupLocation.Location = new Point(18, 389);
             cmbResPickupLocation.Name = "cmbResPickupLocation";
             cmbResPickupLocation.Size = new Size(232, 25);
             cmbResPickupLocation.TabIndex = 21;
@@ -894,11 +954,27 @@ namespace FinalsCode
             lblResPickupLocation.AutoSize = true;
             lblResPickupLocation.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblResPickupLocation.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResPickupLocation.Location = new Point(18, 327);
+            lblResPickupLocation.Location = new Point(18, 371);
             lblResPickupLocation.Name = "lblResPickupLocation";
             lblResPickupLocation.Size = new Size(104, 15);
             lblResPickupLocation.TabIndex = 20;
             lblResPickupLocation.Text = "Pick-up Location *";
+            // 
+            // btnResAddCar
+            // 
+            btnResAddCar.BackColor = Color.FromArgb(37, 99, 235);
+            btnResAddCar.Cursor = Cursors.Hand;
+            btnResAddCar.FlatAppearance.BorderSize = 0;
+            btnResAddCar.FlatStyle = FlatStyle.Flat;
+            btnResAddCar.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            btnResAddCar.ForeColor = Color.White;
+            btnResAddCar.Location = new Point(18, 326);
+            btnResAddCar.Name = "btnResAddCar";
+            btnResAddCar.Size = new Size(478, 34);
+            btnResAddCar.TabIndex = 20;
+            btnResAddCar.Text = "➕ Add Vehicle & Dates to Reservation List";
+            btnResAddCar.UseVisualStyleBackColor = false;
+            btnResAddCar.Click += btnResAddCar_Click;
             // 
             // numResDays
             // 
@@ -1139,6 +1215,9 @@ namespace FinalsCode
             // walkSummaryCard
             // 
             walkSummaryCard.BackColor = Color.White;
+            walkSummaryCard.Controls.Add(btnWalkRemoveCar);
+            walkSummaryCard.Controls.Add(gridWalkCart);
+            walkSummaryCard.Controls.Add(lblWalkCartTitle);
             walkSummaryCard.Controls.Add(walkInfoBox);
             walkSummaryCard.Controls.Add(walkCostBox);
             walkSummaryCard.Controls.Add(lblWalkSummaryTitle);
@@ -1150,6 +1229,52 @@ namespace FinalsCode
             walkSummaryCard.Size = new Size(294, 634);
             walkSummaryCard.TabIndex = 1;
             // 
+            // btnWalkRemoveCar
+            // 
+            btnWalkRemoveCar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            btnWalkRemoveCar.BackColor = Color.FromArgb(254, 226, 226);
+            btnWalkRemoveCar.Cursor = Cursors.Hand;
+            btnWalkRemoveCar.FlatAppearance.BorderSize = 0;
+            btnWalkRemoveCar.FlatStyle = FlatStyle.Flat;
+            btnWalkRemoveCar.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnWalkRemoveCar.ForeColor = Color.FromArgb(185, 28, 28);
+            btnWalkRemoveCar.Location = new Point(18, 580);
+            btnWalkRemoveCar.Name = "btnWalkRemoveCar";
+            btnWalkRemoveCar.Size = new Size(258, 36);
+            btnWalkRemoveCar.TabIndex = 5;
+            btnWalkRemoveCar.Text = "🗑 Remove Selected Vehicle";
+            btnWalkRemoveCar.UseVisualStyleBackColor = false;
+            btnWalkRemoveCar.Click += btnWalkRemoveCar_Click;
+            // 
+            // gridWalkCart
+            // 
+            gridWalkCart.AllowUserToAddRows = false;
+            gridWalkCart.AllowUserToDeleteRows = false;
+            gridWalkCart.AllowUserToResizeRows = false;
+            gridWalkCart.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            gridWalkCart.BackgroundColor = Color.FromArgb(248, 250, 252);
+            gridWalkCart.BorderStyle = BorderStyle.FixedSingle;
+            gridWalkCart.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            gridWalkCart.Location = new Point(18, 320);
+            gridWalkCart.MultiSelect = false;
+            gridWalkCart.Name = "gridWalkCart";
+            gridWalkCart.ReadOnly = true;
+            gridWalkCart.RowHeadersVisible = false;
+            gridWalkCart.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridWalkCart.Size = new Size(258, 250);
+            gridWalkCart.TabIndex = 4;
+            // 
+            // lblWalkCartTitle
+            // 
+            lblWalkCartTitle.AutoSize = true;
+            lblWalkCartTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblWalkCartTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblWalkCartTitle.Location = new Point(18, 298);
+            lblWalkCartTitle.Name = "lblWalkCartTitle";
+            lblWalkCartTitle.Size = new Size(212, 17);
+            lblWalkCartTitle.TabIndex = 3;
+            lblWalkCartTitle.Text = "🚘 Selected Cars & Deadlines (0)";
+            // 
             // walkInfoBox
             // 
             walkInfoBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -1157,21 +1282,21 @@ namespace FinalsCode
             walkInfoBox.BorderStyle = BorderStyle.FixedSingle;
             walkInfoBox.Controls.Add(lblWalkInfoBody);
             walkInfoBox.Controls.Add(lblWalkInfoTitle);
-            walkInfoBox.Location = new Point(18, 194);
+            walkInfoBox.Location = new Point(18, 186);
             walkInfoBox.Name = "walkInfoBox";
             walkInfoBox.Padding = new Padding(12);
-            walkInfoBox.Size = new Size(258, 138);
+            walkInfoBox.Size = new Size(258, 102);
             walkInfoBox.TabIndex = 2;
             // 
             // lblWalkInfoBody
             // 
             lblWalkInfoBody.Font = new Font("Segoe UI", 8.5F);
             lblWalkInfoBody.ForeColor = Color.FromArgb(6, 95, 70);
-            lblWalkInfoBody.Location = new Point(10, 34);
+            lblWalkInfoBody.Location = new Point(10, 32);
             lblWalkInfoBody.Name = "lblWalkInfoBody";
-            lblWalkInfoBody.Size = new Size(236, 92);
+            lblWalkInfoBody.Size = new Size(236, 62);
             lblWalkInfoBody.TabIndex = 1;
-            lblWalkInfoBody.Text = "• Shows only currently Available vehicles.\r\n• Rental starts immediately today.\r\n• Vehicle status is set to Rented upon submit.\r\n• Checks for upcoming reservation conflicts.";
+            lblWalkInfoBody.Text = "• Shows currently Available vehicles.\r\n• Each car can have its own return date.\r\n• Checks for upcoming booking conflicts.";
             // 
             // lblWalkInfoTitle
             // 
@@ -1255,6 +1380,7 @@ namespace FinalsCode
             walkFormCard.Controls.Add(lblWalkPaymentMethod);
             walkFormCard.Controls.Add(cmbWalkPickupLocation);
             walkFormCard.Controls.Add(lblWalkPickupLocation);
+            walkFormCard.Controls.Add(btnWalkAddCar);
             walkFormCard.Controls.Add(numWalkDays);
             walkFormCard.Controls.Add(lblWalkDays);
             walkFormCard.Controls.Add(dtpWalkReturnDate);
@@ -1287,7 +1413,7 @@ namespace FinalsCode
             // 
             lblWalkFeedback.Font = new Font("Segoe UI", 8.5F);
             lblWalkFeedback.ForeColor = Color.FromArgb(100, 116, 139);
-            lblWalkFeedback.Location = new Point(18, 514);
+            lblWalkFeedback.Location = new Point(18, 558);
             lblWalkFeedback.Name = "lblWalkFeedback";
             lblWalkFeedback.Size = new Size(478, 36);
             lblWalkFeedback.TabIndex = 29;
@@ -1301,7 +1427,7 @@ namespace FinalsCode
             btnWalkClear.FlatStyle = FlatStyle.Flat;
             btnWalkClear.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
             btnWalkClear.ForeColor = Color.FromArgb(51, 65, 85);
-            btnWalkClear.Location = new Point(350, 462);
+            btnWalkClear.Location = new Point(350, 506);
             btnWalkClear.Name = "btnWalkClear";
             btnWalkClear.Size = new Size(146, 42);
             btnWalkClear.TabIndex = 28;
@@ -1317,7 +1443,7 @@ namespace FinalsCode
             btnWalkSubmit.FlatStyle = FlatStyle.Flat;
             btnWalkSubmit.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnWalkSubmit.ForeColor = Color.White;
-            btnWalkSubmit.Location = new Point(18, 462);
+            btnWalkSubmit.Location = new Point(18, 506);
             btnWalkSubmit.Name = "btnWalkSubmit";
             btnWalkSubmit.Size = new Size(320, 42);
             btnWalkSubmit.TabIndex = 27;
@@ -1328,7 +1454,7 @@ namespace FinalsCode
             // txtWalkNotes
             // 
             txtWalkNotes.Font = new Font("Segoe UI", 9.5F);
-            txtWalkNotes.Location = new Point(18, 398);
+            txtWalkNotes.Location = new Point(18, 442);
             txtWalkNotes.Multiline = true;
             txtWalkNotes.Name = "txtWalkNotes";
             txtWalkNotes.PlaceholderText = "Optional: fuel level note, child seat, additional driver...";
@@ -1340,7 +1466,7 @@ namespace FinalsCode
             lblWalkNotes.AutoSize = true;
             lblWalkNotes.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblWalkNotes.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkNotes.Location = new Point(18, 380);
+            lblWalkNotes.Location = new Point(18, 424);
             lblWalkNotes.Name = "lblWalkNotes";
             lblWalkNotes.Size = new Size(189, 15);
             lblWalkNotes.TabIndex = 24;
@@ -1352,7 +1478,7 @@ namespace FinalsCode
             cmbWalkPaymentMethod.Font = new Font("Segoe UI", 9.5F);
             cmbWalkPaymentMethod.FormattingEnabled = true;
             cmbWalkPaymentMethod.Items.AddRange(new object[] { "Cash", "GCash", "Credit / Debit Card", "Bank Transfer" });
-            cmbWalkPaymentMethod.Location = new Point(264, 345);
+            cmbWalkPaymentMethod.Location = new Point(264, 389);
             cmbWalkPaymentMethod.Name = "cmbWalkPaymentMethod";
             cmbWalkPaymentMethod.Size = new Size(232, 25);
             cmbWalkPaymentMethod.TabIndex = 23;
@@ -1362,7 +1488,7 @@ namespace FinalsCode
             lblWalkPaymentMethod.AutoSize = true;
             lblWalkPaymentMethod.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblWalkPaymentMethod.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkPaymentMethod.Location = new Point(264, 327);
+            lblWalkPaymentMethod.Location = new Point(264, 371);
             lblWalkPaymentMethod.Name = "lblWalkPaymentMethod";
             lblWalkPaymentMethod.Size = new Size(107, 15);
             lblWalkPaymentMethod.TabIndex = 22;
@@ -1374,7 +1500,7 @@ namespace FinalsCode
             cmbWalkPickupLocation.Font = new Font("Segoe UI", 9.5F);
             cmbWalkPickupLocation.FormattingEnabled = true;
             cmbWalkPickupLocation.Items.AddRange(new object[] { "Walk-In (Main Office)", "Walk-In (Downtown Branch)", "Walk-In (Airport Counter)" });
-            cmbWalkPickupLocation.Location = new Point(18, 345);
+            cmbWalkPickupLocation.Location = new Point(18, 389);
             cmbWalkPickupLocation.Name = "cmbWalkPickupLocation";
             cmbWalkPickupLocation.Size = new Size(232, 25);
             cmbWalkPickupLocation.TabIndex = 21;
@@ -1384,11 +1510,27 @@ namespace FinalsCode
             lblWalkPickupLocation.AutoSize = true;
             lblWalkPickupLocation.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblWalkPickupLocation.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkPickupLocation.Location = new Point(18, 327);
+            lblWalkPickupLocation.Location = new Point(18, 371);
             lblWalkPickupLocation.Name = "lblWalkPickupLocation";
             lblWalkPickupLocation.Size = new Size(97, 15);
             lblWalkPickupLocation.TabIndex = 20;
             lblWalkPickupLocation.Text = "Walk-In Branch *";
+            // 
+            // btnWalkAddCar
+            // 
+            btnWalkAddCar.BackColor = Color.FromArgb(37, 99, 235);
+            btnWalkAddCar.Cursor = Cursors.Hand;
+            btnWalkAddCar.FlatAppearance.BorderSize = 0;
+            btnWalkAddCar.FlatStyle = FlatStyle.Flat;
+            btnWalkAddCar.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            btnWalkAddCar.ForeColor = Color.White;
+            btnWalkAddCar.Location = new Point(18, 326);
+            btnWalkAddCar.Name = "btnWalkAddCar";
+            btnWalkAddCar.Size = new Size(478, 34);
+            btnWalkAddCar.TabIndex = 20;
+            btnWalkAddCar.Text = "➕ Add Vehicle & Return Date to Walk-In List";
+            btnWalkAddCar.UseVisualStyleBackColor = false;
+            btnWalkAddCar.Click += btnWalkAddCar_Click;
             // 
             // numWalkDays
             // 
@@ -2113,6 +2255,7 @@ namespace FinalsCode
             resSplitLayout.ResumeLayout(false);
             resSummaryCard.ResumeLayout(false);
             resSummaryCard.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)gridResCart).EndInit();
             resCostBox.ResumeLayout(false);
             resCostBox.PerformLayout();
             resFormCard.ResumeLayout(false);
@@ -2122,6 +2265,7 @@ namespace FinalsCode
             walkSplitLayout.ResumeLayout(false);
             walkSummaryCard.ResumeLayout(false);
             walkSummaryCard.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)gridWalkCart).EndInit();
             walkInfoBox.ResumeLayout(false);
             walkInfoBox.PerformLayout();
             walkCostBox.ResumeLayout(false);
@@ -2264,6 +2408,10 @@ namespace FinalsCode
         private Label lblResVehicleSummary;
         private Label lblResScheduleSummary;
         private Label lblResTotalAmount;
+        private Label lblResCartTitle;
+        private DataGridView gridResCart;
+        private Button btnResRemoveCar;
+        private Button btnResAddCar;
         private Panel panelWalkIn;
         private TableLayoutPanel walkSplitLayout;
         private Panel walkFormCard;
@@ -2305,5 +2453,9 @@ namespace FinalsCode
         private Panel walkInfoBox;
         private Label lblWalkInfoTitle;
         private Label lblWalkInfoBody;
+        private Label lblWalkCartTitle;
+        private DataGridView gridWalkCart;
+        private Button btnWalkRemoveCar;
+        private Button btnWalkAddCar;
     }
 }
