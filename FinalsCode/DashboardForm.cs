@@ -25,6 +25,7 @@ namespace FinalsCode
             _clockTimer.Start();
 
             InitializeReservationForm();
+            InitializeWalkInForm();
             SetupGrids();
             CarRentalService.EnsureDatabaseTables(out _);
             LoadAllData();
@@ -37,10 +38,21 @@ namespace FinalsCode
 
         private void InitializeReservationForm()
         {
+            ResetBookingDropdowns(cmbResIdType, cmbResPickupLocation, cmbResPaymentMethod);
             ResetDates(dtpResPickupDate, dtpResReturnDate, numResDays);
-            if (cmbResIdType.Items.Count > 0) cmbResIdType.SelectedIndex = 0;
-            if (cmbResPickupLocation.Items.Count > 0) cmbResPickupLocation.SelectedIndex = 0;
-            if (cmbResPaymentMethod.Items.Count > 0) cmbResPaymentMethod.SelectedIndex = 0;
+        }
+
+        private void InitializeWalkInForm()
+        {
+            ResetBookingDropdowns(cmbWalkIdType, cmbWalkPickupLocation, cmbWalkPaymentMethod);
+            ResetDates(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+        }
+
+        private void ResetBookingDropdowns(ComboBox idTypeCombo, ComboBox pickupCombo, ComboBox paymentCombo)
+        {
+            if (idTypeCombo.Items.Count > 0) idTypeCombo.SelectedIndex = 0;
+            if (pickupCombo.Items.Count > 0) pickupCombo.SelectedIndex = 0;
+            if (paymentCombo.Items.Count > 0) paymentCombo.SelectedIndex = 0;
         }
 
         private void ResetDates(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
@@ -129,7 +141,9 @@ namespace FinalsCode
             LoadFleetGrid();
             LoadRentalsGrid();
             PopulateCarComboBox();
+            PopulateWalkInCarComboBox();
             RecalculateReservationCost();
+            RecalculateWalkInCost();
         }
 
         private void RefreshCategoryDropdowns()
@@ -296,34 +310,77 @@ namespace FinalsCode
             }
         }
 
-        private void RecalculateReservationCost()
+        private void PopulateWalkInCarComboBox()
         {
-            Car? selectedCar = cmbResCar.SelectedItem as Car;
-            if (selectedCar != null)
+            var availCars = CarRentalService.GetAvailableCars();
+
+            cmbWalkCar.DataSource = null;
+            cmbWalkCar.DisplayMember = "DisplayName";
+            cmbWalkCar.ValueMember = "Id";
+            cmbWalkCar.DataSource = availCars;
+
+            if (availCars.Count == 0)
             {
-                int days = (int)numResDays.Value;
-                decimal total = selectedCar.DailyRate * days;
-
-                // Show advance booking warning if car is currently rented
-                if (selectedCar.Status == "Rented")
-                {
-                    lblResVehicleSummary.Text = "⚠️ ADVANCE BOOKING — " + selectedCar.Brand + " " + selectedCar.Model + " (currently rented, pick non-conflicting dates)";
-                }
-                else
-                {
-                    lblResVehicleSummary.Text = selectedCar.Brand + " " + selectedCar.Model + " (" + selectedCar.Seaters + "-Seater)";
-                }
-
-                lblResScheduleSummary.Text = dtpResPickupDate.Value.ToString("MMM dd, yyyy") + " → " +
-                    dtpResReturnDate.Value.ToString("MMM dd, yyyy") + " (" + days + " day/s @ ₱" + selectedCar.DailyRate.ToString("F2") + "/day)";
-                lblResTotalAmount.Text = "₱" + total.ToString("F2");
+                btnWalkSubmit.Enabled = false;
+                lblWalkFeedback.ForeColor = Color.OrangeRed;
+                lblWalkFeedback.Text = "No available vehicles right now for immediate walk-in release.";
             }
             else
             {
-                lblResVehicleSummary.Text = "No available vehicle selected";
-                lblResScheduleSummary.Text = "Select dates to calculate total";
-                lblResTotalAmount.Text = "₱0.00";
+                btnWalkSubmit.Enabled = true;
+                lblWalkFeedback.ForeColor = Color.Gray;
+                lblWalkFeedback.Text = availCars.Count + " vehicle(s) ready for immediate walk-in release today.";
             }
+        }
+
+        private void RecalculateBookingCost(
+            ComboBox carCombo,
+            NumericUpDown daysInput,
+            DateTimePicker pickupPicker,
+            DateTimePicker returnPicker,
+            Label vehicleLabel,
+            Label scheduleLabel,
+            Label totalLabel)
+        {
+            Car? selectedCar = carCombo.SelectedItem as Car;
+            if (selectedCar != null)
+            {
+                int days = (int)daysInput.Value;
+                decimal total = selectedCar.DailyRate * days;
+
+                if (selectedCar.Status == "Rented")
+                {
+                    vehicleLabel.Text = "⚠️ ADVANCE BOOKING — " + selectedCar.Brand + " " + selectedCar.Model + " (currently rented, pick non-conflicting dates)";
+                }
+                else
+                {
+                    vehicleLabel.Text = selectedCar.Brand + " " + selectedCar.Model + " (" + selectedCar.Seaters + "-Seater)";
+                }
+
+                scheduleLabel.Text = pickupPicker.Value.ToString("MMM dd, yyyy") + " → " +
+                    returnPicker.Value.ToString("MMM dd, yyyy") + " (" + days + " day/s @ ₱" + selectedCar.DailyRate.ToString("F2") + "/day)";
+                totalLabel.Text = "₱" + total.ToString("F2");
+            }
+            else
+            {
+                vehicleLabel.Text = "No available vehicle selected";
+                scheduleLabel.Text = "Select dates to calculate total";
+                totalLabel.Text = "₱0.00";
+            }
+        }
+
+        private void RecalculateReservationCost()
+        {
+            RecalculateBookingCost(
+                cmbResCar, numResDays, dtpResPickupDate, dtpResReturnDate,
+                lblResVehicleSummary, lblResScheduleSummary, lblResTotalAmount);
+        }
+
+        private void RecalculateWalkInCost()
+        {
+            RecalculateBookingCost(
+                cmbWalkCar, numWalkDays, dtpWalkPickupDate, dtpWalkReturnDate,
+                lblWalkVehicleSummary, lblWalkScheduleSummary, lblWalkTotalAmount);
         }
 
         private void SyncDatesFromPickup(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
@@ -425,18 +482,61 @@ namespace FinalsCode
             RecalculateReservationCost();
         }
 
+        private void cmbWalkCar_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            RecalculateWalkInCost();
+        }
+
+        private void dtpWalkReturnDate_ValueChanged(object sender, EventArgs e)
+        {
+            SyncDatesFromReturn(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            RecalculateWalkInCost();
+        }
+
+        private void numWalkDays_ValueChanged(object sender, EventArgs e)
+        {
+            SyncDatesFromDays(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            RecalculateWalkInCost();
+        }
+
+        private void ClearBookingInputs(
+            TextBox nameBox,
+            TextBox phoneBox,
+            TextBox emailBox,
+            ComboBox idTypeCombo,
+            TextBox addressBox,
+            TextBox notesBox,
+            ComboBox pickupCombo,
+            ComboBox paymentCombo,
+            DateTimePicker pickupPicker,
+            DateTimePicker returnPicker,
+            NumericUpDown daysInput)
+        {
+            nameBox.Clear();
+            phoneBox.Clear();
+            emailBox.Clear();
+            addressBox.Clear();
+            notesBox.Clear();
+            ResetBookingDropdowns(idTypeCombo, pickupCombo, paymentCombo);
+            ResetDates(pickupPicker, returnPicker, daysInput);
+        }
+
         private void ClearReservationForm()
         {
-            txtResCustName.Clear();
-            txtResPhone.Clear();
-            txtResEmail.Clear();
-            if (cmbResIdType.Items.Count > 0) cmbResIdType.SelectedIndex = 0;
-            txtResAddress.Clear();
-            txtResNotes.Clear();
-            if (cmbResPickupLocation.Items.Count > 0) cmbResPickupLocation.SelectedIndex = 0;
-            if (cmbResPaymentMethod.Items.Count > 0) cmbResPaymentMethod.SelectedIndex = 0;
-            ResetDates(dtpResPickupDate, dtpResReturnDate, numResDays);
+            ClearBookingInputs(
+                txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
+                txtResAddress, txtResNotes, cmbResPickupLocation, cmbResPaymentMethod,
+                dtpResPickupDate, dtpResReturnDate, numResDays);
             RecalculateReservationCost();
+        }
+
+        private void ClearWalkInForm()
+        {
+            ClearBookingInputs(
+                txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
+                txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
+                dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            RecalculateWalkInCost();
         }
 
         private void btnResClear_Click(object sender, EventArgs e)
@@ -445,6 +545,51 @@ namespace FinalsCode
             lblResFeedback.ForeColor = Color.Gray;
             lblResFeedback.Text = "Form cleared. Ready for a new reservation.";
             txtResCustName.Focus();
+        }
+
+        private void btnWalkClear_Click(object sender, EventArgs e)
+        {
+            ClearWalkInForm();
+            lblWalkFeedback.ForeColor = Color.Gray;
+            lblWalkFeedback.Text = "Form cleared. Ready for a new walk-in client.";
+            txtWalkCustName.Focus();
+        }
+
+        private bool ValidateCustomerFields(
+            TextBox nameBox,
+            TextBox phoneBox,
+            ComboBox idCombo,
+            out string name,
+            out string phone,
+            out string idType)
+        {
+            name = nameBox.Text.Trim();
+            phone = phoneBox.Text.Trim();
+            idType = idCombo.SelectedItem?.ToString() ?? "";
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show("Please enter the customer's full name.", "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                nameBox.Focus();
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(phone))
+            {
+                MessageBox.Show("Please enter the customer's contact number.", "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                phoneBox.Focus();
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(idType))
+            {
+                MessageBox.Show("Please select a valid ID type.", "Validation Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                idCombo.Focus();
+                return false;
+            }
+
+            return true;
         }
 
         private void btnResSubmit_Click(object sender, EventArgs e)
@@ -457,46 +602,18 @@ namespace FinalsCode
                 return;
             }
 
-            string name = txtResCustName.Text.Trim();
-            string phone = txtResPhone.Text.Trim();
+            if (!ValidateCustomerFields(txtResCustName, txtResPhone, cmbResIdType, out string name, out string phone, out string idType))
+            {
+                return;
+            }
+
             string email = txtResEmail.Text.Trim();
-            string idType = cmbResIdType.SelectedItem?.ToString() ?? "";
             string address = txtResAddress.Text.Trim();
             string pickupLocation = cmbResPickupLocation.SelectedItem?.ToString() ?? "Main Office (Showroom)";
             string paymentMethod = cmbResPaymentMethod.SelectedItem?.ToString() ?? "Cash";
             string notes = txtResNotes.Text.Trim();
             DateTime pickupDate = dtpResPickupDate.Value.Date;
             DateTime returnDate = dtpResReturnDate.Value.Date;
-
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                MessageBox.Show("Please enter the customer's full name.", "Validation Error",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtResCustName.Focus();
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(phone))
-            {
-                MessageBox.Show("Please enter the customer's contact number.", "Validation Error",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtResPhone.Focus();
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(idType))
-            {
-                MessageBox.Show("Please select a valid ID type.", "Validation Error",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                cmbResIdType.Focus();
-                return;
-            }
-
-            using (Terms_and_Conditons termsForm = new Terms_and_Conditons())
-            {
-                if (termsForm.ShowDialog(this) != DialogResult.OK)
-                {
-                    return;
-                }
-            }
 
             Rental? rental;
             string error;
@@ -534,7 +651,67 @@ namespace FinalsCode
             {
                 lblResFeedback.ForeColor = Color.Red;
                 lblResFeedback.Text = "⚠️ Failed to save reservation: " + error;
-                MessageBox.Show("Failed to save reservation in SQL database:\n" + error, "Database Error",
+                MessageBox.Show("Failed to save reservation:\n" + error, "Database Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btnWalkSubmit_Click(object sender, EventArgs e)
+        {
+            Car? selectedCar = cmbWalkCar.SelectedItem as Car;
+            if (selectedCar == null)
+            {
+                MessageBox.Show("No ready available vehicle is selected for walk-in release.", "Selection Required",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!ValidateCustomerFields(txtWalkCustName, txtWalkPhone, cmbWalkIdType, out string name, out string phone, out string idType))
+            {
+                return;
+            }
+
+            string email = txtWalkEmail.Text.Trim();
+            string address = txtWalkAddress.Text.Trim();
+            string pickupLocation = cmbWalkPickupLocation.SelectedItem?.ToString() ?? "Walk-In (Main Office)";
+            string paymentMethod = cmbWalkPaymentMethod.SelectedItem?.ToString() ?? "Cash";
+            string notes = txtWalkNotes.Text.Trim();
+            DateTime pickupDate = DateTime.Today;
+            DateTime returnDate = dtpWalkReturnDate.Value.Date;
+
+            Rental? rental;
+            string error;
+            bool success = CarRentalService.BookCar(
+                name, phone, email, idType, address,
+                selectedCar.Id, pickupDate, returnDate,
+                pickupLocation, paymentMethod, notes,
+                out rental, out error);
+
+            if (success && rental != null)
+            {
+                lblWalkFeedback.ForeColor = Color.Green;
+                lblWalkFeedback.Text = "✔ Walk-in Rental #" + rental.RentalId + " active! " + rental.CarName + " released to " + rental.CustomerName + ".";
+
+                MessageBox.Show(
+                    "Walk-In Rental Saved & Vehicle Released!\n\n" +
+                    "Rental ID: #" + rental.RentalId + "\n" +
+                    "Customer: " + rental.CustomerName + "\n" +
+                    "Valid ID: " + rental.IdType + "\n" +
+                    "Vehicle: " + rental.CarName + "\n" +
+                    "Start Date: " + rental.RentDate.ToString("yyyy-MM-dd") + " (" + rental.PickupLocation + ")\n" +
+                    "Return Date: " + rental.ReturnDate.ToString("yyyy-MM-dd") + " (" + rental.TotalDays + " days)\n" +
+                    "Payment Method: " + rental.PaymentMethod + "\n" +
+                    "Total Amount: ₱" + rental.TotalCost.ToString("F2"),
+                    "Walk-In Rental Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                ClearWalkInForm();
+                LoadAllData();
+            }
+            else
+            {
+                lblWalkFeedback.ForeColor = Color.Red;
+                lblWalkFeedback.Text = "⚠️ Failed to save walk-in rental: " + error;
+                MessageBox.Show("Failed to save walk-in rental:\n" + error, "Database Error",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -741,6 +918,7 @@ namespace FinalsCode
         {
             panelOverview.Visible = false;
             panelReservation.Visible = false;
+            panelWalkIn.Visible = false;
             panelFleet.Visible = false;
             panelRentals.Visible = false;
             panelDatabase.Visible = false;
@@ -751,7 +929,7 @@ namespace FinalsCode
             lblPageTitle.Text = title;
             lblPageSubtitle.Text = subtitle;
 
-            Button[] navButtons = { btnNavOverview, btnNavBooking, btnNavFleet, btnNavRentals, btnNavDatabase };
+            Button[] navButtons = { btnNavOverview, btnNavBooking, btnNavWalkIn, btnNavFleet, btnNavRentals,};
             foreach (Button btn in navButtons)
             {
                 btn.BackColor = Color.FromArgb(18, 22, 28);
@@ -777,6 +955,13 @@ namespace FinalsCode
             txtResCustName.Focus();
         }
 
+        private void btnNavWalkIn_Click(object sender, EventArgs e)
+        {
+            ShowView(panelWalkIn, "Walk-In Rental Counter", "Process immediate same-day vehicle rentals for walk-in clients", btnNavWalkIn);
+            LoadAllData();
+            txtWalkCustName.Focus();
+        }
+
         private void btnNavFleet_Click(object sender, EventArgs e)
         {
             ShowView(panelFleet, "Fleet Inventory Directory", "Manage vehicle specifications, custom categories, rates, and fleet entries", btnNavFleet);
@@ -791,7 +976,7 @@ namespace FinalsCode
 
         private void btnNavDatabase_Click(object sender, EventArgs e)
         {
-            ShowView(panelDatabase, "Database Infrastructure", "SQL Server connection telemetry, table diagnostics, and initialization scripts", btnNavDatabase);
+            
         }
 
         private void btnBack_Click(object sender, EventArgs e)

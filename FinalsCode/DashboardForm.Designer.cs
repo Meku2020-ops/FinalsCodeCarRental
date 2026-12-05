@@ -19,9 +19,9 @@ namespace FinalsCode
         {
             sidebarPanel = new Panel();
             btnBack = new Button();
-            btnNavDatabase = new Button();
             btnNavRentals = new Button();
             btnNavFleet = new Button();
+            btnNavWalkIn = new Button();
             btnNavBooking = new Button();
             btnNavOverview = new Button();
             brandPanel = new Panel();
@@ -88,6 +88,47 @@ namespace FinalsCode
             lblResCustName = new Label();
             lblResFormSub = new Label();
             lblResFormTitle = new Label();
+            panelWalkIn = new Panel();
+            walkSplitLayout = new TableLayoutPanel();
+            walkSummaryCard = new Panel();
+            walkInfoBox = new Panel();
+            lblWalkInfoBody = new Label();
+            lblWalkInfoTitle = new Label();
+            walkCostBox = new Panel();
+            lblWalkTotalAmount = new Label();
+            lblWalkScheduleSummary = new Label();
+            lblWalkVehicleSummary = new Label();
+            lblWalkSummaryTitle = new Label();
+            walkFormCard = new Panel();
+            lblWalkFeedback = new Label();
+            btnWalkClear = new Button();
+            btnWalkSubmit = new Button();
+            txtWalkNotes = new TextBox();
+            lblWalkNotes = new Label();
+            cmbWalkPaymentMethod = new ComboBox();
+            lblWalkPaymentMethod = new Label();
+            cmbWalkPickupLocation = new ComboBox();
+            lblWalkPickupLocation = new Label();
+            numWalkDays = new NumericUpDown();
+            lblWalkDays = new Label();
+            dtpWalkReturnDate = new DateTimePicker();
+            lblWalkReturnDate = new Label();
+            dtpWalkPickupDate = new DateTimePicker();
+            lblWalkPickupDate = new Label();
+            cmbWalkCar = new ComboBox();
+            lblWalkCar = new Label();
+            txtWalkAddress = new TextBox();
+            lblWalkAddress = new Label();
+            cmbWalkIdType = new ComboBox();
+            lblWalkIdType = new Label();
+            txtWalkEmail = new TextBox();
+            lblWalkEmail = new Label();
+            txtWalkPhone = new TextBox();
+            lblWalkPhone = new Label();
+            txtWalkCustName = new TextBox();
+            lblWalkCustName = new Label();
+            lblWalkFormSub = new Label();
+            lblWalkFormTitle = new Label();
             panelFleet = new Panel();
             gridFleet = new DataGridView();
             fleetHeaderPanel = new Panel();
@@ -144,6 +185,13 @@ namespace FinalsCode
             resCostBox.SuspendLayout();
             resFormCard.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numResDays).BeginInit();
+            panelWalkIn.SuspendLayout();
+            walkSplitLayout.SuspendLayout();
+            walkSummaryCard.SuspendLayout();
+            walkInfoBox.SuspendLayout();
+            walkCostBox.SuspendLayout();
+            walkFormCard.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)numWalkDays).BeginInit();
             panelFleet.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridFleet).BeginInit();
             fleetHeaderPanel.SuspendLayout();
@@ -164,9 +212,9 @@ namespace FinalsCode
             // 
             sidebarPanel.BackColor = Color.FromArgb(18, 22, 28);
             sidebarPanel.Controls.Add(btnBack);
-            sidebarPanel.Controls.Add(btnNavDatabase);
             sidebarPanel.Controls.Add(btnNavRentals);
             sidebarPanel.Controls.Add(btnNavFleet);
+            sidebarPanel.Controls.Add(btnNavWalkIn);
             sidebarPanel.Controls.Add(btnNavBooking);
             sidebarPanel.Controls.Add(btnNavOverview);
             sidebarPanel.Controls.Add(brandPanel);
@@ -193,24 +241,6 @@ namespace FinalsCode
             btnBack.UseVisualStyleBackColor = false;
             btnBack.Click += btnBack_Click;
             // 
-            // btnNavDatabase
-            // 
-            btnNavDatabase.BackColor = Color.FromArgb(18, 22, 28);
-            btnNavDatabase.Cursor = Cursors.Hand;
-            btnNavDatabase.FlatAppearance.BorderSize = 0;
-            btnNavDatabase.FlatStyle = FlatStyle.Flat;
-            btnNavDatabase.Font = new Font("Segoe UI", 9.5F);
-            btnNavDatabase.ForeColor = Color.FromArgb(175, 185, 200);
-            btnNavDatabase.Location = new Point(12, 295);
-            btnNavDatabase.Name = "btnNavDatabase";
-            btnNavDatabase.Padding = new Padding(12, 0, 0, 0);
-            btnNavDatabase.Size = new Size(206, 44);
-            btnNavDatabase.TabIndex = 5;
-            btnNavDatabase.Text = "⚙️  SQL Database";
-            btnNavDatabase.TextAlign = ContentAlignment.MiddleLeft;
-            btnNavDatabase.UseVisualStyleBackColor = true;
-            btnNavDatabase.Click += btnNavDatabase_Click;
-            // 
             // btnNavRentals
             // 
             btnNavRentals.BackColor = Color.FromArgb(18, 22, 28);
@@ -219,11 +249,11 @@ namespace FinalsCode
             btnNavRentals.FlatStyle = FlatStyle.Flat;
             btnNavRentals.Font = new Font("Segoe UI", 9.5F);
             btnNavRentals.ForeColor = Color.FromArgb(175, 185, 200);
-            btnNavRentals.Location = new Point(12, 245);
+            btnNavRentals.Location = new Point(12, 295);
             btnNavRentals.Name = "btnNavRentals";
             btnNavRentals.Padding = new Padding(12, 0, 0, 0);
             btnNavRentals.Size = new Size(206, 44);
-            btnNavRentals.TabIndex = 4;
+            btnNavRentals.TabIndex = 5;
             btnNavRentals.Text = "📋  Active Rentals";
             btnNavRentals.TextAlign = ContentAlignment.MiddleLeft;
             btnNavRentals.UseVisualStyleBackColor = true;
@@ -237,15 +267,33 @@ namespace FinalsCode
             btnNavFleet.FlatStyle = FlatStyle.Flat;
             btnNavFleet.Font = new Font("Segoe UI", 9.5F);
             btnNavFleet.ForeColor = Color.FromArgb(175, 185, 200);
-            btnNavFleet.Location = new Point(12, 195);
+            btnNavFleet.Location = new Point(12, 245);
             btnNavFleet.Name = "btnNavFleet";
             btnNavFleet.Padding = new Padding(12, 0, 0, 0);
             btnNavFleet.Size = new Size(206, 44);
-            btnNavFleet.TabIndex = 3;
+            btnNavFleet.TabIndex = 4;
             btnNavFleet.Text = "🚘  Fleet Inventory";
             btnNavFleet.TextAlign = ContentAlignment.MiddleLeft;
             btnNavFleet.UseVisualStyleBackColor = true;
             btnNavFleet.Click += btnNavFleet_Click;
+            // 
+            // btnNavWalkIn
+            // 
+            btnNavWalkIn.BackColor = Color.FromArgb(18, 22, 28);
+            btnNavWalkIn.Cursor = Cursors.Hand;
+            btnNavWalkIn.FlatAppearance.BorderSize = 0;
+            btnNavWalkIn.FlatStyle = FlatStyle.Flat;
+            btnNavWalkIn.Font = new Font("Segoe UI", 9.5F);
+            btnNavWalkIn.ForeColor = Color.FromArgb(175, 185, 200);
+            btnNavWalkIn.Location = new Point(12, 195);
+            btnNavWalkIn.Name = "btnNavWalkIn";
+            btnNavWalkIn.Padding = new Padding(12, 0, 0, 0);
+            btnNavWalkIn.Size = new Size(206, 44);
+            btnNavWalkIn.TabIndex = 3;
+            btnNavWalkIn.Text = "🚶  Walk-In Form";
+            btnNavWalkIn.TextAlign = ContentAlignment.MiddleLeft;
+            btnNavWalkIn.UseVisualStyleBackColor = true;
+            btnNavWalkIn.Click += btnNavWalkIn_Click;
             // 
             // btnNavBooking
             // 
@@ -386,6 +434,7 @@ namespace FinalsCode
             mainContainerPanel.BackColor = Color.FromArgb(241, 245, 249);
             mainContainerPanel.Controls.Add(panelOverview);
             mainContainerPanel.Controls.Add(panelReservation);
+            mainContainerPanel.Controls.Add(panelWalkIn);
             mainContainerPanel.Controls.Add(panelFleet);
             mainContainerPanel.Controls.Add(panelRentals);
             mainContainerPanel.Controls.Add(panelDatabase);
@@ -1062,6 +1111,496 @@ namespace FinalsCode
             lblResFormTitle.TabIndex = 0;
             lblResFormTitle.Text = "📝 Customer Reservation Fill-Up Form";
             // 
+            // panelWalkIn
+            // 
+            panelWalkIn.Controls.Add(walkSplitLayout);
+            panelWalkIn.Dock = DockStyle.Fill;
+            panelWalkIn.Location = new Point(20, 20);
+            panelWalkIn.Name = "panelWalkIn";
+            panelWalkIn.Size = new Size(857, 634);
+            panelWalkIn.TabIndex = 5;
+            panelWalkIn.Visible = false;
+            // 
+            // walkSplitLayout
+            // 
+            walkSplitLayout.ColumnCount = 2;
+            walkSplitLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
+            walkSplitLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64F));
+            walkSplitLayout.Controls.Add(walkSummaryCard, 0, 0);
+            walkSplitLayout.Controls.Add(walkFormCard, 1, 0);
+            walkSplitLayout.Dock = DockStyle.Fill;
+            walkSplitLayout.Location = new Point(0, 0);
+            walkSplitLayout.Name = "walkSplitLayout";
+            walkSplitLayout.RowCount = 1;
+            walkSplitLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            walkSplitLayout.Size = new Size(857, 634);
+            walkSplitLayout.TabIndex = 0;
+            // 
+            // walkSummaryCard
+            // 
+            walkSummaryCard.BackColor = Color.White;
+            walkSummaryCard.Controls.Add(walkInfoBox);
+            walkSummaryCard.Controls.Add(walkCostBox);
+            walkSummaryCard.Controls.Add(lblWalkSummaryTitle);
+            walkSummaryCard.Dock = DockStyle.Fill;
+            walkSummaryCard.Location = new Point(0, 0);
+            walkSummaryCard.Margin = new Padding(0, 0, 14, 0);
+            walkSummaryCard.Name = "walkSummaryCard";
+            walkSummaryCard.Padding = new Padding(18);
+            walkSummaryCard.Size = new Size(294, 634);
+            walkSummaryCard.TabIndex = 1;
+            // 
+            // walkInfoBox
+            // 
+            walkInfoBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            walkInfoBox.BackColor = Color.FromArgb(236, 253, 245);
+            walkInfoBox.BorderStyle = BorderStyle.FixedSingle;
+            walkInfoBox.Controls.Add(lblWalkInfoBody);
+            walkInfoBox.Controls.Add(lblWalkInfoTitle);
+            walkInfoBox.Location = new Point(18, 194);
+            walkInfoBox.Name = "walkInfoBox";
+            walkInfoBox.Padding = new Padding(12);
+            walkInfoBox.Size = new Size(258, 138);
+            walkInfoBox.TabIndex = 2;
+            // 
+            // lblWalkInfoBody
+            // 
+            lblWalkInfoBody.Font = new Font("Segoe UI", 8.5F);
+            lblWalkInfoBody.ForeColor = Color.FromArgb(6, 95, 70);
+            lblWalkInfoBody.Location = new Point(10, 34);
+            lblWalkInfoBody.Name = "lblWalkInfoBody";
+            lblWalkInfoBody.Size = new Size(236, 92);
+            lblWalkInfoBody.TabIndex = 1;
+            lblWalkInfoBody.Text = "• Shows only currently Available vehicles.\r\n• Rental starts immediately today.\r\n• Vehicle status is set to Rented upon submit.\r\n• Checks for upcoming reservation conflicts.";
+            // 
+            // lblWalkInfoTitle
+            // 
+            lblWalkInfoTitle.AutoSize = true;
+            lblWalkInfoTitle.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            lblWalkInfoTitle.ForeColor = Color.FromArgb(5, 150, 105);
+            lblWalkInfoTitle.Location = new Point(10, 10);
+            lblWalkInfoTitle.Name = "lblWalkInfoTitle";
+            lblWalkInfoTitle.Size = new Size(182, 15);
+            lblWalkInfoTitle.TabIndex = 0;
+            lblWalkInfoTitle.Text = "⚡ Immediate Same-Day Release";
+            // 
+            // walkCostBox
+            // 
+            walkCostBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            walkCostBox.BackColor = Color.FromArgb(248, 250, 252);
+            walkCostBox.BorderStyle = BorderStyle.FixedSingle;
+            walkCostBox.Controls.Add(lblWalkTotalAmount);
+            walkCostBox.Controls.Add(lblWalkScheduleSummary);
+            walkCostBox.Controls.Add(lblWalkVehicleSummary);
+            walkCostBox.Location = new Point(18, 48);
+            walkCostBox.Name = "walkCostBox";
+            walkCostBox.Padding = new Padding(12);
+            walkCostBox.Size = new Size(258, 128);
+            walkCostBox.TabIndex = 1;
+            // 
+            // lblWalkTotalAmount
+            // 
+            lblWalkTotalAmount.AutoSize = true;
+            lblWalkTotalAmount.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            lblWalkTotalAmount.ForeColor = Color.FromArgb(22, 163, 74);
+            lblWalkTotalAmount.Location = new Point(8, 76);
+            lblWalkTotalAmount.Name = "lblWalkTotalAmount";
+            lblWalkTotalAmount.Size = new Size(78, 32);
+            lblWalkTotalAmount.TabIndex = 2;
+            lblWalkTotalAmount.Text = "₱0.00";
+            // 
+            // lblWalkScheduleSummary
+            // 
+            lblWalkScheduleSummary.AutoSize = true;
+            lblWalkScheduleSummary.Font = new Font("Segoe UI", 8.5F);
+            lblWalkScheduleSummary.ForeColor = Color.FromArgb(100, 116, 139);
+            lblWalkScheduleSummary.Location = new Point(10, 40);
+            lblWalkScheduleSummary.Name = "lblWalkScheduleSummary";
+            lblWalkScheduleSummary.Size = new Size(160, 15);
+            lblWalkScheduleSummary.TabIndex = 1;
+            lblWalkScheduleSummary.Text = "Select dates to calculate total";
+            // 
+            // lblWalkVehicleSummary
+            // 
+            lblWalkVehicleSummary.AutoSize = true;
+            lblWalkVehicleSummary.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            lblWalkVehicleSummary.ForeColor = Color.FromArgb(30, 41, 59);
+            lblWalkVehicleSummary.Location = new Point(10, 12);
+            lblWalkVehicleSummary.Name = "lblWalkVehicleSummary";
+            lblWalkVehicleSummary.Size = new Size(128, 15);
+            lblWalkVehicleSummary.TabIndex = 0;
+            lblWalkVehicleSummary.Text = "No vehicle selected yet";
+            // 
+            // lblWalkSummaryTitle
+            // 
+            lblWalkSummaryTitle.AutoSize = true;
+            lblWalkSummaryTitle.Font = new Font("Segoe UI", 11.5F, FontStyle.Bold);
+            lblWalkSummaryTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblWalkSummaryTitle.Location = new Point(16, 14);
+            lblWalkSummaryTitle.Name = "lblWalkSummaryTitle";
+            lblWalkSummaryTitle.Size = new Size(173, 21);
+            lblWalkSummaryTitle.TabIndex = 0;
+            lblWalkSummaryTitle.Text = "🚶 Walk-In Summary";
+            // 
+            // walkFormCard
+            // 
+            walkFormCard.AutoScroll = true;
+            walkFormCard.BackColor = Color.White;
+            walkFormCard.Controls.Add(lblWalkFeedback);
+            walkFormCard.Controls.Add(btnWalkClear);
+            walkFormCard.Controls.Add(btnWalkSubmit);
+            walkFormCard.Controls.Add(txtWalkNotes);
+            walkFormCard.Controls.Add(lblWalkNotes);
+            walkFormCard.Controls.Add(cmbWalkPaymentMethod);
+            walkFormCard.Controls.Add(lblWalkPaymentMethod);
+            walkFormCard.Controls.Add(cmbWalkPickupLocation);
+            walkFormCard.Controls.Add(lblWalkPickupLocation);
+            walkFormCard.Controls.Add(numWalkDays);
+            walkFormCard.Controls.Add(lblWalkDays);
+            walkFormCard.Controls.Add(dtpWalkReturnDate);
+            walkFormCard.Controls.Add(lblWalkReturnDate);
+            walkFormCard.Controls.Add(dtpWalkPickupDate);
+            walkFormCard.Controls.Add(lblWalkPickupDate);
+            walkFormCard.Controls.Add(cmbWalkCar);
+            walkFormCard.Controls.Add(lblWalkCar);
+            walkFormCard.Controls.Add(txtWalkAddress);
+            walkFormCard.Controls.Add(lblWalkAddress);
+            walkFormCard.Controls.Add(cmbWalkIdType);
+            walkFormCard.Controls.Add(lblWalkIdType);
+            walkFormCard.Controls.Add(txtWalkEmail);
+            walkFormCard.Controls.Add(lblWalkEmail);
+            walkFormCard.Controls.Add(txtWalkPhone);
+            walkFormCard.Controls.Add(lblWalkPhone);
+            walkFormCard.Controls.Add(txtWalkCustName);
+            walkFormCard.Controls.Add(lblWalkCustName);
+            walkFormCard.Controls.Add(lblWalkFormSub);
+            walkFormCard.Controls.Add(lblWalkFormTitle);
+            walkFormCard.Dock = DockStyle.Fill;
+            walkFormCard.Location = new Point(308, 0);
+            walkFormCard.Margin = new Padding(0);
+            walkFormCard.Name = "walkFormCard";
+            walkFormCard.Padding = new Padding(18);
+            walkFormCard.Size = new Size(549, 634);
+            walkFormCard.TabIndex = 0;
+            // 
+            // lblWalkFeedback
+            // 
+            lblWalkFeedback.Font = new Font("Segoe UI", 8.5F);
+            lblWalkFeedback.ForeColor = Color.FromArgb(100, 116, 139);
+            lblWalkFeedback.Location = new Point(18, 514);
+            lblWalkFeedback.Name = "lblWalkFeedback";
+            lblWalkFeedback.Size = new Size(478, 36);
+            lblWalkFeedback.TabIndex = 29;
+            lblWalkFeedback.Text = "Fill out the walk-in form and click Confirm & Release Vehicle.";
+            // 
+            // btnWalkClear
+            // 
+            btnWalkClear.BackColor = Color.FromArgb(226, 232, 240);
+            btnWalkClear.Cursor = Cursors.Hand;
+            btnWalkClear.FlatAppearance.BorderSize = 0;
+            btnWalkClear.FlatStyle = FlatStyle.Flat;
+            btnWalkClear.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            btnWalkClear.ForeColor = Color.FromArgb(51, 65, 85);
+            btnWalkClear.Location = new Point(350, 462);
+            btnWalkClear.Name = "btnWalkClear";
+            btnWalkClear.Size = new Size(146, 42);
+            btnWalkClear.TabIndex = 28;
+            btnWalkClear.Text = "Clear Form";
+            btnWalkClear.UseVisualStyleBackColor = false;
+            btnWalkClear.Click += btnWalkClear_Click;
+            // 
+            // btnWalkSubmit
+            // 
+            btnWalkSubmit.BackColor = Color.FromArgb(5, 150, 105);
+            btnWalkSubmit.Cursor = Cursors.Hand;
+            btnWalkSubmit.FlatAppearance.BorderSize = 0;
+            btnWalkSubmit.FlatStyle = FlatStyle.Flat;
+            btnWalkSubmit.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
+            btnWalkSubmit.ForeColor = Color.White;
+            btnWalkSubmit.Location = new Point(18, 462);
+            btnWalkSubmit.Name = "btnWalkSubmit";
+            btnWalkSubmit.Size = new Size(320, 42);
+            btnWalkSubmit.TabIndex = 27;
+            btnWalkSubmit.Text = "✔ Confirm & Release Vehicle";
+            btnWalkSubmit.UseVisualStyleBackColor = false;
+            btnWalkSubmit.Click += btnWalkSubmit_Click;
+            // 
+            // txtWalkNotes
+            // 
+            txtWalkNotes.Font = new Font("Segoe UI", 9.5F);
+            txtWalkNotes.Location = new Point(18, 398);
+            txtWalkNotes.Multiline = true;
+            txtWalkNotes.Name = "txtWalkNotes";
+            txtWalkNotes.PlaceholderText = "Optional: fuel level note, child seat, additional driver...";
+            txtWalkNotes.Size = new Size(478, 48);
+            txtWalkNotes.TabIndex = 25;
+            // 
+            // lblWalkNotes
+            // 
+            lblWalkNotes.AutoSize = true;
+            lblWalkNotes.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkNotes.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkNotes.Location = new Point(18, 380);
+            lblWalkNotes.Name = "lblWalkNotes";
+            lblWalkNotes.Size = new Size(189, 15);
+            lblWalkNotes.TabIndex = 24;
+            lblWalkNotes.Text = "Special Request / Notes (Optional)";
+            // 
+            // cmbWalkPaymentMethod
+            // 
+            cmbWalkPaymentMethod.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbWalkPaymentMethod.Font = new Font("Segoe UI", 9.5F);
+            cmbWalkPaymentMethod.FormattingEnabled = true;
+            cmbWalkPaymentMethod.Items.AddRange(new object[] { "Cash", "GCash", "Credit / Debit Card", "Bank Transfer" });
+            cmbWalkPaymentMethod.Location = new Point(264, 345);
+            cmbWalkPaymentMethod.Name = "cmbWalkPaymentMethod";
+            cmbWalkPaymentMethod.Size = new Size(232, 25);
+            cmbWalkPaymentMethod.TabIndex = 23;
+            // 
+            // lblWalkPaymentMethod
+            // 
+            lblWalkPaymentMethod.AutoSize = true;
+            lblWalkPaymentMethod.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkPaymentMethod.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkPaymentMethod.Location = new Point(264, 327);
+            lblWalkPaymentMethod.Name = "lblWalkPaymentMethod";
+            lblWalkPaymentMethod.Size = new Size(107, 15);
+            lblWalkPaymentMethod.TabIndex = 22;
+            lblWalkPaymentMethod.Text = "Payment Method *";
+            // 
+            // cmbWalkPickupLocation
+            // 
+            cmbWalkPickupLocation.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbWalkPickupLocation.Font = new Font("Segoe UI", 9.5F);
+            cmbWalkPickupLocation.FormattingEnabled = true;
+            cmbWalkPickupLocation.Items.AddRange(new object[] { "Walk-In (Main Office)", "Walk-In (Downtown Branch)", "Walk-In (Airport Counter)" });
+            cmbWalkPickupLocation.Location = new Point(18, 345);
+            cmbWalkPickupLocation.Name = "cmbWalkPickupLocation";
+            cmbWalkPickupLocation.Size = new Size(232, 25);
+            cmbWalkPickupLocation.TabIndex = 21;
+            // 
+            // lblWalkPickupLocation
+            // 
+            lblWalkPickupLocation.AutoSize = true;
+            lblWalkPickupLocation.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkPickupLocation.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkPickupLocation.Location = new Point(18, 327);
+            lblWalkPickupLocation.Name = "lblWalkPickupLocation";
+            lblWalkPickupLocation.Size = new Size(97, 15);
+            lblWalkPickupLocation.TabIndex = 20;
+            lblWalkPickupLocation.Text = "Walk-In Branch *";
+            // 
+            // numWalkDays
+            // 
+            numWalkDays.Font = new Font("Segoe UI", 9.5F);
+            numWalkDays.Location = new Point(390, 293);
+            numWalkDays.Maximum = new decimal(new int[] { 60, 0, 0, 0 });
+            numWalkDays.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            numWalkDays.Name = "numWalkDays";
+            numWalkDays.Size = new Size(106, 24);
+            numWalkDays.TabIndex = 19;
+            numWalkDays.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            numWalkDays.ValueChanged += numWalkDays_ValueChanged;
+            // 
+            // lblWalkDays
+            // 
+            lblWalkDays.AutoSize = true;
+            lblWalkDays.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkDays.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkDays.Location = new Point(390, 275);
+            lblWalkDays.Name = "lblWalkDays";
+            lblWalkDays.Size = new Size(41, 15);
+            lblWalkDays.TabIndex = 18;
+            lblWalkDays.Text = "Days *";
+            // 
+            // dtpWalkReturnDate
+            // 
+            dtpWalkReturnDate.Font = new Font("Segoe UI", 9.5F);
+            dtpWalkReturnDate.Format = DateTimePickerFormat.Short;
+            dtpWalkReturnDate.Location = new Point(204, 293);
+            dtpWalkReturnDate.Name = "dtpWalkReturnDate";
+            dtpWalkReturnDate.Size = new Size(172, 24);
+            dtpWalkReturnDate.TabIndex = 17;
+            dtpWalkReturnDate.ValueChanged += dtpWalkReturnDate_ValueChanged;
+            // 
+            // lblWalkReturnDate
+            // 
+            lblWalkReturnDate.AutoSize = true;
+            lblWalkReturnDate.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkReturnDate.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkReturnDate.Location = new Point(204, 275);
+            lblWalkReturnDate.Name = "lblWalkReturnDate";
+            lblWalkReturnDate.Size = new Size(78, 15);
+            lblWalkReturnDate.TabIndex = 16;
+            lblWalkReturnDate.Text = "Return Date *";
+            // 
+            // dtpWalkPickupDate
+            // 
+            dtpWalkPickupDate.Enabled = false;
+            dtpWalkPickupDate.Font = new Font("Segoe UI", 9.5F);
+            dtpWalkPickupDate.Format = DateTimePickerFormat.Short;
+            dtpWalkPickupDate.Location = new Point(18, 293);
+            dtpWalkPickupDate.Name = "dtpWalkPickupDate";
+            dtpWalkPickupDate.Size = new Size(172, 24);
+            dtpWalkPickupDate.TabIndex = 15;
+            // 
+            // lblWalkPickupDate
+            // 
+            lblWalkPickupDate.AutoSize = true;
+            lblWalkPickupDate.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkPickupDate.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkPickupDate.Location = new Point(18, 275);
+            lblWalkPickupDate.Name = "lblWalkPickupDate";
+            lblWalkPickupDate.Size = new Size(103, 15);
+            lblWalkPickupDate.TabIndex = 14;
+            lblWalkPickupDate.Text = "Start Date (Today)";
+            // 
+            // cmbWalkCar
+            // 
+            cmbWalkCar.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbWalkCar.Font = new Font("Segoe UI", 9.5F);
+            cmbWalkCar.FormattingEnabled = true;
+            cmbWalkCar.Location = new Point(18, 240);
+            cmbWalkCar.Name = "cmbWalkCar";
+            cmbWalkCar.Size = new Size(478, 25);
+            cmbWalkCar.TabIndex = 13;
+            cmbWalkCar.SelectedIndexChanged += cmbWalkCar_SelectedIndexChanged;
+            // 
+            // lblWalkCar
+            // 
+            lblWalkCar.AutoSize = true;
+            lblWalkCar.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkCar.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkCar.Location = new Point(18, 222);
+            lblWalkCar.Name = "lblWalkCar";
+            lblWalkCar.Size = new Size(174, 15);
+            lblWalkCar.TabIndex = 12;
+            lblWalkCar.Text = "Select Ready Available Vehicle *";
+            // 
+            // txtWalkAddress
+            // 
+            txtWalkAddress.Font = new Font("Segoe UI", 9.5F);
+            txtWalkAddress.Location = new Point(18, 188);
+            txtWalkAddress.Name = "txtWalkAddress";
+            txtWalkAddress.PlaceholderText = "Street, Barangay, City / Province";
+            txtWalkAddress.Size = new Size(478, 24);
+            txtWalkAddress.TabIndex = 11;
+            // 
+            // lblWalkAddress
+            // 
+            lblWalkAddress.AutoSize = true;
+            lblWalkAddress.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkAddress.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkAddress.Location = new Point(18, 170);
+            lblWalkAddress.Name = "lblWalkAddress";
+            lblWalkAddress.Size = new Size(103, 15);
+            lblWalkAddress.TabIndex = 10;
+            lblWalkAddress.Text = "Complete Address";
+            // 
+            // cmbWalkIdType
+            // 
+            cmbWalkIdType.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbWalkIdType.Font = new Font("Segoe UI", 9.5F);
+            cmbWalkIdType.FormattingEnabled = true;
+            cmbWalkIdType.Items.AddRange(new object[] { "Driver's License", "Passport", "National ID (PhilSys)", "UMID / SSS ID", "Postal ID", "Voter's ID", "PRC ID", "Senior Citizen / PWD ID" });
+            cmbWalkIdType.Location = new Point(264, 136);
+            cmbWalkIdType.Name = "cmbWalkIdType";
+            cmbWalkIdType.Size = new Size(232, 25);
+            cmbWalkIdType.TabIndex = 9;
+            // 
+            // lblWalkIdType
+            // 
+            lblWalkIdType.AutoSize = true;
+            lblWalkIdType.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkIdType.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkIdType.Location = new Point(264, 118);
+            lblWalkIdType.Name = "lblWalkIdType";
+            lblWalkIdType.Size = new Size(85, 15);
+            lblWalkIdType.TabIndex = 8;
+            lblWalkIdType.Text = "Valid ID Type *";
+            // 
+            // txtWalkEmail
+            // 
+            txtWalkEmail.Font = new Font("Segoe UI", 9.5F);
+            txtWalkEmail.Location = new Point(18, 136);
+            txtWalkEmail.Name = "txtWalkEmail";
+            txtWalkEmail.PlaceholderText = "e.g. juan@email.com";
+            txtWalkEmail.Size = new Size(232, 24);
+            txtWalkEmail.TabIndex = 7;
+            // 
+            // lblWalkEmail
+            // 
+            lblWalkEmail.AutoSize = true;
+            lblWalkEmail.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkEmail.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkEmail.Location = new Point(18, 118);
+            lblWalkEmail.Name = "lblWalkEmail";
+            lblWalkEmail.Size = new Size(81, 15);
+            lblWalkEmail.TabIndex = 6;
+            lblWalkEmail.Text = "Email Address";
+            // 
+            // txtWalkPhone
+            // 
+            txtWalkPhone.Font = new Font("Segoe UI", 9.5F);
+            txtWalkPhone.Location = new Point(264, 84);
+            txtWalkPhone.Name = "txtWalkPhone";
+            txtWalkPhone.PlaceholderText = "e.g. 0917-123-4567";
+            txtWalkPhone.Size = new Size(232, 24);
+            txtWalkPhone.TabIndex = 5;
+            // 
+            // lblWalkPhone
+            // 
+            lblWalkPhone.AutoSize = true;
+            lblWalkPhone.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkPhone.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkPhone.Location = new Point(264, 66);
+            lblWalkPhone.Name = "lblWalkPhone";
+            lblWalkPhone.Size = new Size(103, 15);
+            lblWalkPhone.TabIndex = 4;
+            lblWalkPhone.Text = "Contact Number *";
+            // 
+            // txtWalkCustName
+            // 
+            txtWalkCustName.Font = new Font("Segoe UI", 9.5F);
+            txtWalkCustName.Location = new Point(18, 84);
+            txtWalkCustName.Name = "txtWalkCustName";
+            txtWalkCustName.PlaceholderText = "e.g. Juan Dela Cruz";
+            txtWalkCustName.Size = new Size(232, 24);
+            txtWalkCustName.TabIndex = 3;
+            // 
+            // lblWalkCustName
+            // 
+            lblWalkCustName.AutoSize = true;
+            lblWalkCustName.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            lblWalkCustName.ForeColor = Color.FromArgb(51, 65, 85);
+            lblWalkCustName.Location = new Point(18, 66);
+            lblWalkCustName.Name = "lblWalkCustName";
+            lblWalkCustName.Size = new Size(69, 15);
+            lblWalkCustName.TabIndex = 2;
+            lblWalkCustName.Text = "Full Name *";
+            // 
+            // lblWalkFormSub
+            // 
+            lblWalkFormSub.AutoSize = true;
+            lblWalkFormSub.Font = new Font("Segoe UI", 8.5F);
+            lblWalkFormSub.ForeColor = Color.FromArgb(100, 116, 139);
+            lblWalkFormSub.Location = new Point(18, 39);
+            lblWalkFormSub.Name = "lblWalkFormSub";
+            lblWalkFormSub.Size = new Size(335, 15);
+            lblWalkFormSub.TabIndex = 1;
+            lblWalkFormSub.Text = "Fill in required (*) fields for immediate same-day vehicle rental";
+            // 
+            // lblWalkFormTitle
+            // 
+            lblWalkFormTitle.AutoSize = true;
+            lblWalkFormTitle.Font = new Font("Segoe UI", 12.5F, FontStyle.Bold);
+            lblWalkFormTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblWalkFormTitle.Location = new Point(16, 14);
+            lblWalkFormTitle.Name = "lblWalkFormTitle";
+            lblWalkFormTitle.Size = new Size(288, 23);
+            lblWalkFormTitle.TabIndex = 0;
+            lblWalkFormTitle.Text = "🚶 Customer Walk-In Fill-Up Form";
+            // 
             // panelFleet
             // 
             panelFleet.Controls.Add(gridFleet);
@@ -1378,7 +1917,7 @@ namespace FinalsCode
             lblRentalsNotice.Location = new Point(14, 16);
             lblRentalsNotice.MaximumSize = new Size(370, 0);
             lblRentalsNotice.Name = "lblRentalsNotice";
-            lblRentalsNotice.Size = new Size(370, 30);
+            lblRentalsNotice.Size = new Size(360, 30);
             lblRentalsNotice.TabIndex = 0;
             lblRentalsNotice.Text = "💡 Return an Active rental, then assign the Available car to the next Reserved client.";
             // 
@@ -1579,6 +2118,17 @@ namespace FinalsCode
             resFormCard.ResumeLayout(false);
             resFormCard.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numResDays).EndInit();
+            panelWalkIn.ResumeLayout(false);
+            walkSplitLayout.ResumeLayout(false);
+            walkSummaryCard.ResumeLayout(false);
+            walkSummaryCard.PerformLayout();
+            walkInfoBox.ResumeLayout(false);
+            walkInfoBox.PerformLayout();
+            walkCostBox.ResumeLayout(false);
+            walkCostBox.PerformLayout();
+            walkFormCard.ResumeLayout(false);
+            walkFormCard.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)numWalkDays).EndInit();
             panelFleet.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)gridFleet).EndInit();
             fleetHeaderPanel.ResumeLayout(false);
@@ -1611,9 +2161,9 @@ namespace FinalsCode
         private Label lblBrandSub;
         private Button btnNavOverview;
         private Button btnNavBooking;
+        private Button btnNavWalkIn;
         private Button btnNavFleet;
         private Button btnNavRentals;
-        private Button btnNavDatabase;
         private Button btnBack;
         private Panel topBarPanel;
         private Label lblPageTitle;
@@ -1714,5 +2264,46 @@ namespace FinalsCode
         private Label lblResVehicleSummary;
         private Label lblResScheduleSummary;
         private Label lblResTotalAmount;
+        private Panel panelWalkIn;
+        private TableLayoutPanel walkSplitLayout;
+        private Panel walkFormCard;
+        private Label lblWalkFormTitle;
+        private Label lblWalkFormSub;
+        private Label lblWalkCustName;
+        private TextBox txtWalkCustName;
+        private Label lblWalkPhone;
+        private TextBox txtWalkPhone;
+        private Label lblWalkEmail;
+        private TextBox txtWalkEmail;
+        private Label lblWalkIdType;
+        private ComboBox cmbWalkIdType;
+        private Label lblWalkAddress;
+        private TextBox txtWalkAddress;
+        private Label lblWalkCar;
+        private ComboBox cmbWalkCar;
+        private Label lblWalkPickupDate;
+        private DateTimePicker dtpWalkPickupDate;
+        private Label lblWalkReturnDate;
+        private DateTimePicker dtpWalkReturnDate;
+        private Label lblWalkDays;
+        private NumericUpDown numWalkDays;
+        private Label lblWalkPickupLocation;
+        private ComboBox cmbWalkPickupLocation;
+        private Label lblWalkPaymentMethod;
+        private ComboBox cmbWalkPaymentMethod;
+        private Label lblWalkNotes;
+        private TextBox txtWalkNotes;
+        private Button btnWalkSubmit;
+        private Button btnWalkClear;
+        private Label lblWalkFeedback;
+        private Panel walkSummaryCard;
+        private Label lblWalkSummaryTitle;
+        private Panel walkCostBox;
+        private Label lblWalkVehicleSummary;
+        private Label lblWalkScheduleSummary;
+        private Label lblWalkTotalAmount;
+        private Panel walkInfoBox;
+        private Label lblWalkInfoTitle;
+        private Label lblWalkInfoBody;
     }
 }

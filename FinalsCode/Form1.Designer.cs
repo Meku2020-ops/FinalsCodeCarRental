@@ -19,18 +19,6 @@ namespace FinalsCode
         {
             mainPanel = new Panel();
             splitTable = new TableLayoutPanel();
-            leftHeroPanel = new Panel();
-            badgeLabel = new Label();
-            titleLabel = new Label();
-            subtitleLabel = new Label();
-            featureListPanel = new Panel();
-            feature1 = new Label();
-            feature2 = new Label();
-            feature3 = new Label();
-            actionButtonPanel = new FlowLayoutPanel();
-            btnGetStarted = new Button();
-            btnTestConnection = new Button();
-            lblStatus = new Label();
             rightPreviewPanel = new Panel();
             cardContainer = new Panel();
             cardTitle = new Label();
@@ -40,17 +28,20 @@ namespace FinalsCode
             pillTotal = new Label();
             pillAvailable = new Label();
             pillSupport = new Label();
+            leftHeroPanel = new Panel();
+            btnGetStarted = new Button();
+            badgeLabel = new Label();
+            titleLabel = new Label();
+            lblStatus = new Label();
             footerPanel = new Panel();
             footerLabel = new Label();
             mainPanel.SuspendLayout();
             splitTable.SuspendLayout();
-            leftHeroPanel.SuspendLayout();
-            featureListPanel.SuspendLayout();
-            actionButtonPanel.SuspendLayout();
             rightPreviewPanel.SuspendLayout();
             cardContainer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)fleetPreviewGrid).BeginInit();
             statsPillPanel.SuspendLayout();
+            leftHeroPanel.SuspendLayout();
             footerPanel.SuspendLayout();
             SuspendLayout();
             // 
@@ -80,147 +71,6 @@ namespace FinalsCode
             splitTable.Size = new Size(960, 540);
             splitTable.TabIndex = 1;
             // 
-            // leftHeroPanel
-            // 
-            leftHeroPanel.Controls.Add(badgeLabel);
-            leftHeroPanel.Controls.Add(titleLabel);
-            leftHeroPanel.Controls.Add(subtitleLabel);
-            leftHeroPanel.Controls.Add(featureListPanel);
-            leftHeroPanel.Controls.Add(actionButtonPanel);
-            leftHeroPanel.Controls.Add(lblStatus);
-            leftHeroPanel.Dock = DockStyle.Fill;
-            leftHeroPanel.Location = new Point(464, 3);
-            leftHeroPanel.Name = "leftHeroPanel";
-            leftHeroPanel.Padding = new Padding(24, 40, 36, 20);
-            leftHeroPanel.Size = new Size(493, 534);
-            leftHeroPanel.TabIndex = 0;
-            // 
-            // badgeLabel
-            // 
-            badgeLabel.AutoSize = true;
-            badgeLabel.BackColor = Color.FromArgb(6, 78, 59);
-            badgeLabel.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
-            badgeLabel.ForeColor = Color.FromArgb(110, 231, 183);
-            badgeLabel.Location = new Point(48, 36);
-            badgeLabel.Name = "badgeLabel";
-            badgeLabel.Padding = new Padding(8, 4, 8, 4);
-            badgeLabel.Size = new Size(205, 23);
-            badgeLabel.TabIndex = 0;
-            badgeLabel.Text = "⚡ APEX MOTORS LEASING & FLEET";
-            // 
-            // titleLabel
-            // 
-            titleLabel.Font = new Font("Segoe UI", 25F, FontStyle.Bold);
-            titleLabel.ForeColor = Color.White;
-            titleLabel.Location = new Point(44, 70);
-            titleLabel.Name = "titleLabel";
-            titleLabel.Size = new Size(440, 95);
-            titleLabel.TabIndex = 1;
-            titleLabel.Text = "Next-Generation Mobility & Fleet Intelligence.";
-            // 
-            // subtitleLabel
-            // 
-            subtitleLabel.Font = new Font("Segoe UI", 10.5F);
-            subtitleLabel.ForeColor = Color.FromArgb(160, 174, 192);
-            subtitleLabel.Location = new Point(46, 172);
-            subtitleLabel.Name = "subtitleLabel";
-            subtitleLabel.Size = new Size(430, 52);
-            subtitleLabel.TabIndex = 2;
-            subtitleLabel.Text = "Streamlined reservations, automated rate calculations, and real-time fleet analytics unified in one enterprise console.";
-            // 
-            // featureListPanel
-            // 
-            featureListPanel.Controls.Add(feature1);
-            featureListPanel.Controls.Add(feature2);
-            featureListPanel.Controls.Add(feature3);
-            featureListPanel.Location = new Point(46, 235);
-            featureListPanel.Name = "featureListPanel";
-            featureListPanel.Size = new Size(430, 96);
-            featureListPanel.TabIndex = 3;
-            // 
-            // feature1
-            // 
-            feature1.Font = new Font("Segoe UI", 9.5F);
-            feature1.ForeColor = Color.FromArgb(226, 232, 240);
-            feature1.Location = new Point(0, 4);
-            feature1.Name = "feature1";
-            feature1.Size = new Size(420, 24);
-            feature1.TabIndex = 0;
-            feature1.Text = "✦  Instant Reservation Engine & Dynamic Daily Pricing";
-            // 
-            // feature2
-            // 
-            feature2.Font = new Font("Segoe UI", 9.5F);
-            feature2.ForeColor = Color.FromArgb(226, 232, 240);
-            feature2.Location = new Point(0, 32);
-            feature2.Name = "feature2";
-            feature2.Size = new Size(420, 24);
-            feature2.TabIndex = 1;
-            feature2.Text = "✦  Multi-Category Inventory & Seater Specification Control";
-            // 
-            // feature3
-            // 
-            feature3.Font = new Font("Segoe UI", 9.5F);
-            feature3.ForeColor = Color.FromArgb(226, 232, 240);
-            feature3.Location = new Point(0, 60);
-            feature3.Name = "feature3";
-            feature3.Size = new Size(420, 24);
-            feature3.TabIndex = 2;
-            feature3.Text = "✦  Direct SQL Server Database Architecture (CarRentalDB)";
-            // 
-            // actionButtonPanel
-            // 
-            actionButtonPanel.Controls.Add(btnGetStarted);
-            actionButtonPanel.Controls.Add(btnTestConnection);
-            actionButtonPanel.Location = new Point(46, 350);
-            actionButtonPanel.Name = "actionButtonPanel";
-            actionButtonPanel.Size = new Size(430, 60);
-            actionButtonPanel.TabIndex = 4;
-            // 
-            // btnGetStarted
-            // 
-            btnGetStarted.BackColor = Color.FromArgb(5, 150, 105);
-            btnGetStarted.Cursor = Cursors.Hand;
-            btnGetStarted.FlatAppearance.BorderSize = 0;
-            btnGetStarted.FlatStyle = FlatStyle.Flat;
-            btnGetStarted.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
-            btnGetStarted.ForeColor = Color.White;
-            btnGetStarted.Location = new Point(0, 0);
-            btnGetStarted.Margin = new Padding(0, 0, 14, 0);
-            btnGetStarted.Name = "btnGetStarted";
-            btnGetStarted.Size = new Size(190, 48);
-            btnGetStarted.TabIndex = 0;
-            btnGetStarted.Text = "Launch Console  ➜";
-            btnGetStarted.UseVisualStyleBackColor = false;
-            btnGetStarted.Click += btnGetStarted_Click;
-            // 
-            // btnTestConnection
-            // 
-            btnTestConnection.BackColor = Color.FromArgb(28, 35, 46);
-            btnTestConnection.Cursor = Cursors.Hand;
-            btnTestConnection.FlatAppearance.BorderColor = Color.FromArgb(52, 64, 82);
-            btnTestConnection.FlatStyle = FlatStyle.Flat;
-            btnTestConnection.Font = new Font("Segoe UI", 9.5F);
-            btnTestConnection.ForeColor = Color.FromArgb(226, 232, 240);
-            btnTestConnection.Location = new Point(204, 0);
-            btnTestConnection.Margin = new Padding(0);
-            btnTestConnection.Name = "btnTestConnection";
-            btnTestConnection.Size = new Size(180, 48);
-            btnTestConnection.TabIndex = 1;
-            btnTestConnection.Text = "⚡ Check Database";
-            btnTestConnection.UseVisualStyleBackColor = false;
-            btnTestConnection.Click += btnTestConnection_Click;
-            // 
-            // lblStatus
-            // 
-            lblStatus.Font = new Font("Segoe UI", 9F);
-            lblStatus.ForeColor = Color.FromArgb(160, 174, 192);
-            lblStatus.Location = new Point(48, 420);
-            lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(428, 40);
-            lblStatus.TabIndex = 5;
-            lblStatus.Text = "Click 'Launch Console' to enter the fleet management dashboard.";
-            // 
             // rightPreviewPanel
             // 
             rightPreviewPanel.Controls.Add(cardContainer);
@@ -228,7 +78,7 @@ namespace FinalsCode
             rightPreviewPanel.Location = new Point(3, 3);
             rightPreviewPanel.Name = "rightPreviewPanel";
             rightPreviewPanel.Padding = new Padding(36, 36, 16, 20);
-            rightPreviewPanel.Size = new Size(455, 534);
+            rightPreviewPanel.Size = new Size(454, 534);
             rightPreviewPanel.TabIndex = 1;
             // 
             // cardContainer
@@ -239,10 +89,10 @@ namespace FinalsCode
             cardContainer.Controls.Add(fleetPreviewGrid);
             cardContainer.Controls.Add(statsPillPanel);
             cardContainer.Dock = DockStyle.Fill;
-            cardContainer.Location = new Point(16, 36);
+            cardContainer.Location = new Point(36, 36);
             cardContainer.Name = "cardContainer";
             cardContainer.Padding = new Padding(20);
-            cardContainer.Size = new Size(390, 478);
+            cardContainer.Size = new Size(402, 478);
             cardContainer.TabIndex = 0;
             // 
             // cardTitle
@@ -252,7 +102,7 @@ namespace FinalsCode
             cardTitle.ForeColor = Color.White;
             cardTitle.Location = new Point(18, 16);
             cardTitle.Name = "cardTitle";
-            cardTitle.Size = new Size(177, 25);
+            cardTitle.Size = new Size(180, 25);
             cardTitle.TabIndex = 0;
             cardTitle.Text = "🚘 Showroom Fleet";
             // 
@@ -263,7 +113,7 @@ namespace FinalsCode
             cardSubtitle.ForeColor = Color.FromArgb(148, 163, 184);
             cardSubtitle.Location = new Point(20, 44);
             cardSubtitle.Name = "cardSubtitle";
-            cardSubtitle.Size = new Size(230, 15);
+            cardSubtitle.Size = new Size(233, 15);
             cardSubtitle.TabIndex = 1;
             cardSubtitle.Text = "Real-time readiness and live fleet telemetry";
             // 
@@ -281,7 +131,7 @@ namespace FinalsCode
             fleetPreviewGrid.ReadOnly = true;
             fleetPreviewGrid.RowHeadersVisible = false;
             fleetPreviewGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            fleetPreviewGrid.Size = new Size(354, 310);
+            fleetPreviewGrid.Size = new Size(366, 310);
             fleetPreviewGrid.TabIndex = 2;
             fleetPreviewGrid.CellContentClick += fleetPreviewGrid_CellContentClick;
             // 
@@ -293,7 +143,7 @@ namespace FinalsCode
             statsPillPanel.Controls.Add(pillSupport);
             statsPillPanel.Location = new Point(18, 395);
             statsPillPanel.Name = "statsPillPanel";
-            statsPillPanel.Size = new Size(354, 60);
+            statsPillPanel.Size = new Size(366, 60);
             statsPillPanel.TabIndex = 3;
             statsPillPanel.Paint += statsPillPanel_Paint;
             // 
@@ -336,9 +186,74 @@ namespace FinalsCode
             pillSupport.Margin = new Padding(3);
             pillSupport.Name = "pillSupport";
             pillSupport.Padding = new Padding(6, 4, 6, 4);
-            pillSupport.Size = new Size(99, 23);
+            pillSupport.Size = new Size(104, 23);
             pillSupport.TabIndex = 2;
             pillSupport.Text = "⚡ Instant Lease";
+            // 
+            // leftHeroPanel
+            // 
+            leftHeroPanel.Controls.Add(btnGetStarted);
+            leftHeroPanel.Controls.Add(badgeLabel);
+            leftHeroPanel.Controls.Add(titleLabel);
+            leftHeroPanel.Controls.Add(lblStatus);
+            leftHeroPanel.Dock = DockStyle.Fill;
+            leftHeroPanel.Location = new Point(463, 3);
+            leftHeroPanel.Name = "leftHeroPanel";
+            leftHeroPanel.Padding = new Padding(24, 40, 36, 20);
+            leftHeroPanel.Size = new Size(494, 534);
+            leftHeroPanel.TabIndex = 0;
+            leftHeroPanel.Paint += leftHeroPanel_Paint;
+            // 
+            // btnGetStarted
+            // 
+            btnGetStarted.BackColor = Color.FromArgb(5, 150, 105);
+            btnGetStarted.Cursor = Cursors.Hand;
+            btnGetStarted.FlatAppearance.BorderSize = 0;
+            btnGetStarted.FlatStyle = FlatStyle.Flat;
+            btnGetStarted.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
+            btnGetStarted.ForeColor = Color.White;
+            btnGetStarted.Location = new Point(48, 227);
+            btnGetStarted.Margin = new Padding(0, 0, 14, 0);
+            btnGetStarted.Name = "btnGetStarted";
+            btnGetStarted.Size = new Size(190, 48);
+            btnGetStarted.TabIndex = 0;
+            btnGetStarted.Text = "Book Now!  ➜";
+            btnGetStarted.UseVisualStyleBackColor = false;
+            btnGetStarted.Click += btnGetStarted_Click;
+            // 
+            // badgeLabel
+            // 
+            badgeLabel.AutoSize = true;
+            badgeLabel.BackColor = Color.FromArgb(6, 78, 59);
+            badgeLabel.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            badgeLabel.ForeColor = Color.FromArgb(110, 231, 183);
+            badgeLabel.Location = new Point(48, 36);
+            badgeLabel.Name = "badgeLabel";
+            badgeLabel.Padding = new Padding(8, 4, 8, 4);
+            badgeLabel.Size = new Size(156, 23);
+            badgeLabel.TabIndex = 0;
+            badgeLabel.Text = "⚡ New Ways of Booking";
+            // 
+            // titleLabel
+            // 
+            titleLabel.Font = new Font("Segoe UI", 25F, FontStyle.Bold);
+            titleLabel.ForeColor = Color.White;
+            titleLabel.Location = new Point(44, 70);
+            titleLabel.Name = "titleLabel";
+            titleLabel.Size = new Size(440, 95);
+            titleLabel.TabIndex = 1;
+            titleLabel.Text = "Advance Booking Car Rentals!";
+            // 
+            // lblStatus
+            // 
+            lblStatus.Font = new Font("Segoe UI", 9F);
+            lblStatus.ForeColor = Color.FromArgb(160, 174, 192);
+            lblStatus.Location = new Point(48, 309);
+            lblStatus.Name = "lblStatus";
+            lblStatus.Size = new Size(428, 40);
+            lblStatus.TabIndex = 5;
+            lblStatus.Text = "Click 'Book Now!' to enter to the dashboard.";
+            lblStatus.Click += lblStatus_Click;
             // 
             // footerPanel
             // 
@@ -376,16 +291,14 @@ namespace FinalsCode
             Text = "APEX MOTORS — Enterprise Fleet & Rental Management";
             mainPanel.ResumeLayout(false);
             splitTable.ResumeLayout(false);
-            leftHeroPanel.ResumeLayout(false);
-            leftHeroPanel.PerformLayout();
-            featureListPanel.ResumeLayout(false);
-            actionButtonPanel.ResumeLayout(false);
             rightPreviewPanel.ResumeLayout(false);
             cardContainer.ResumeLayout(false);
             cardContainer.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)fleetPreviewGrid).EndInit();
             statsPillPanel.ResumeLayout(false);
             statsPillPanel.PerformLayout();
+            leftHeroPanel.ResumeLayout(false);
+            leftHeroPanel.PerformLayout();
             footerPanel.ResumeLayout(false);
             ResumeLayout(false);
         }
@@ -397,14 +310,7 @@ namespace FinalsCode
         private Panel leftHeroPanel;
         private Label badgeLabel;
         private Label titleLabel;
-        private Label subtitleLabel;
-        private Panel featureListPanel;
-        private Label feature1;
-        private Label feature2;
-        private Label feature3;
-        private FlowLayoutPanel actionButtonPanel;
         private Button btnGetStarted;
-        private Button btnTestConnection;
         private Label lblStatus;
         private Panel rightPreviewPanel;
         private Panel cardContainer;

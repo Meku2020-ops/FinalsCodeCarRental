@@ -83,7 +83,7 @@ namespace FinalsCode
             if (cars.Count > 0)
             {
                 lblStatus.ForeColor = Color.FromArgb(52, 211, 153);
-                lblStatus.Text = "Connected to CarRentalDB. " + cars.Count + " showroom vehicles loaded.";
+                lblStatus.Text = "Click to Booknow! " + cars.Count + " showroom vehicles are available.";
             }
         }
 
@@ -106,37 +106,26 @@ namespace FinalsCode
 
         private void btnTestConnection_Click(object sender, EventArgs e)
         {
-            btnTestConnection.Enabled = false;
-            btnTestConnection.Text = "Connecting...";
-            lblStatus.ForeColor = Color.Yellow;
-            lblStatus.Text = "Testing connection and ensuring tables in CarRentalDB...";
-            Application.DoEvents();
 
-            string message;
-            bool isConnected = CarRentalService.EnsureDatabaseTables(out message);
-
-            btnTestConnection.Enabled = true;
-            btnTestConnection.Text = "🔌 Test SQL Connection";
-
-            if (isConnected)
-            {
-                lblStatus.ForeColor = Color.LightGreen;
-                lblStatus.Text = "✅ Connected to CarRentalDB! Tables verified.";
-                MessageBox.Show("Successfully connected to SQL Server (CarRentalDB)!\n\nCars and Rentals tables have been verified / created.",
-                    "Connection Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                LoadFleetPreview();
-            }
-            else
-            {
-                lblStatus.ForeColor = Color.Red;
-                lblStatus.Text = "⚠️ Unable to connect to SQL Server (RIAMU\\SQLEXPRESS).";
-                MessageBox.Show("Could not connect to SQL Server:\n" + message + "\n\nPlease make sure SQLEXPRESS service is running on RIAMU.",
-                    "Connection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
         }
 
         private void statsPillPanel_Paint(object sender, PaintEventArgs e) { }
         private void pillAvailable_Click(object sender, EventArgs e) { }
         private void fleetPreviewGrid_CellContentClick(object sender, DataGridViewCellEventArgs e) { }
+
+        private void leftHeroPanel_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void actionButtonPanel_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void lblStatus_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }
