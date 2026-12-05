@@ -15,9 +15,9 @@ namespace FinalsCode
         public int Seaters { get; set; } = 5;
         public decimal DailyRate { get; set; }
         public string Status { get; set; } = "Available";
-
         public string DisplayName => Brand + " " + Model + " (" + Category + ", " + Seaters + "-Seater) - ₱" + DailyRate.ToString("F2") + "/day [" + Status + "]";
     }
+
 
     public class Rental
     {
@@ -40,6 +40,8 @@ namespace FinalsCode
         public string ValidIdPath { get; set; } = "";
         public string Status { get; set; } = "Active";
     }
+
+
 
     public class DashboardStats
     {
@@ -106,7 +108,6 @@ namespace FinalsCode
                 }
             }
         }
-
         public static bool EnsureDatabaseTables(out string message)
         {
             try
@@ -214,6 +215,7 @@ IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdP
             }
         }
 
+
         public static List<Car> GetCars()
         {
             return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY CarId ASC");
@@ -224,7 +226,6 @@ IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdP
             return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
         }
 
-        // Returns ALL cars (available + rented) so users can make advance reservations on non-conflicting dates
         public static List<Car> GetAllCarsForBooking()
         {
             return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY Brand ASC");
