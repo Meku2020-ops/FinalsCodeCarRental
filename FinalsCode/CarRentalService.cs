@@ -230,6 +230,66 @@ IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdP
             return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY Brand ASC");
         }
 
+        // Returns only cars that have no Active/Reserved date conflict for [pickupDate, returnDate]
+        public static List<Car> GetAvailableCarsForDates(DateTime pickupDate, DateTime returnDate, bool requireCurrentlyAvailable = false)
+        {
+            var list = new List<Car>();
+            DateTime start = pickupDate.Date;
+            DateTime end = returnDate.Date;
+            if (end <= start) end = start.AddDays(1);
+            bool mustBeAvailableNow = requireCurrentlyAvailable || start == DateTime.Today;
+
+            try
+            {
+                using (SqlConnection con = new SqlConnection(ConnectionString))
+                {
+                    con.Open();
+                    string sql = @"
+SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status
+FROM Cars c
+WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
+  AND NOT EXISTS (
+      SELECT 1 FROM Rentals r
+      WHERE r.CarId = c.CarId
+        AND r.Status IN ('Active', 'Reserved')
+        AND r.RentDate < @ReturnDate
+        AND r.ReturnDate > @PickupDate
+  )
+ORDER BY c.Brand ASC";
+
+                    using (SqlCommand cmd = new SqlCommand(sql, con))
+                    {
+                        cmd.Parameters.AddWithValue("@MustBeAvailable", mustBeAvailableNow ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@PickupDate", start);
+                        cmd.Parameters.AddWithValue("@ReturnDate", end);
+
+                        using (SqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                list.Add(new Car
+                                {
+                                    Id = Convert.ToInt32(reader["CarId"]),
+                                    Brand = reader["Brand"].ToString()!,
+                                    Model = reader["Model"].ToString()!,
+                                    Category = reader["Category"].ToString()!,
+                                    PlateNumber = reader["PlateNumber"].ToString()!,
+                                    Seaters = Convert.ToInt32(reader["Seaters"]),
+                                    DailyRate = Convert.ToDecimal(reader["DailyRate"]),
+                                    Status = reader["Status"].ToString()!
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return list;
+        }
+
         // Checks if a car already has an active/advance booking that overlaps with the requested dates.
         // Returns true if there IS a conflict (car is NOT free for those dates).
         public static bool HasDateConflict(SqlConnection con, int carId, DateTime pickupDate, DateTime returnDate, int excludeRentalId = 0)

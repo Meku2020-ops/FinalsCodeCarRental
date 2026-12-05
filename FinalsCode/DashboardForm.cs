@@ -315,57 +315,71 @@ namespace FinalsCode
             }
         }
 
+        private void BindCarComboBoxPreserveSelection(ComboBox combo, List<Car> cars)
+        {
+            int? previousCarId = (combo.SelectedItem as Car)?.Id;
+
+            combo.DataSource = null;
+            combo.DisplayMember = "DisplayName";
+            combo.ValueMember = "Id";
+            combo.DataSource = cars;
+
+            if (previousCarId.HasValue)
+            {
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    if (cars[i].Id == previousCarId.Value)
+                    {
+                        combo.SelectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
         private void PopulateCarComboBox()
         {
-            var allCars = CarRentalService.GetAllCarsForBooking();
+            DateTime pickup = dtpResPickupDate.Value.Date;
+            DateTime returnDate = dtpResReturnDate.Value.Date;
+            var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: false);
 
-            cmbResCar.DataSource = null;
-            cmbResCar.DisplayMember = "DisplayName";
-            cmbResCar.ValueMember = "Id";
-            cmbResCar.DataSource = allCars;
+            BindCarComboBoxPreserveSelection(cmbResCar, availCars);
 
-            int availCount = 0;
-            int rentedCount = 0;
-            foreach (var c in allCars)
+            string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
+            if (availCars.Count == 0)
             {
-                if (c.Status == "Available") availCount++;
-                else if (c.Status == "Rented") rentedCount++;
-            }
-
-            if (allCars.Count == 0)
-            {
-                btnResSubmit.Enabled = false;
+                btnResSubmit.Enabled = _resCart.Count > 0;
                 lblResFeedback.ForeColor = Color.OrangeRed;
-                lblResFeedback.Text = "No vehicles found in database.";
+                lblResFeedback.Text = "No vehicles available for " + dateRange + ". Please choose different dates.";
             }
             else
             {
                 btnResSubmit.Enabled = true;
                 lblResFeedback.ForeColor = Color.Gray;
-                lblResFeedback.Text = availCount + " available now · " + rentedCount + " currently rented (advance booking allowed for non-conflicting dates)";
+                lblResFeedback.Text = availCars.Count + " vehicle(s) available for " + dateRange + ".";
             }
         }
 
         private void PopulateWalkInCarComboBox()
         {
-            var availCars = CarRentalService.GetAvailableCars();
+            DateTime pickup = DateTime.Today;
+            DateTime returnDate = dtpWalkReturnDate.Value.Date;
+            var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: true);
 
-            cmbWalkCar.DataSource = null;
-            cmbWalkCar.DisplayMember = "DisplayName";
-            cmbWalkCar.ValueMember = "Id";
-            cmbWalkCar.DataSource = availCars;
+            BindCarComboBoxPreserveSelection(cmbWalkCar, availCars);
 
+            string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
             if (availCars.Count == 0)
             {
-                btnWalkSubmit.Enabled = false;
+                btnWalkSubmit.Enabled = _walkCart.Count > 0;
                 lblWalkFeedback.ForeColor = Color.OrangeRed;
-                lblWalkFeedback.Text = "No available vehicles right now for immediate walk-in release.";
+                lblWalkFeedback.Text = "No vehicles available for immediate walk-in (" + dateRange + "). Try a shorter duration.";
             }
             else
             {
                 btnWalkSubmit.Enabled = true;
                 lblWalkFeedback.ForeColor = Color.Gray;
-                lblWalkFeedback.Text = availCars.Count + " vehicle(s) ready for immediate walk-in release today.";
+                lblWalkFeedback.Text = availCars.Count + " vehicle(s) available for walk-in (" + dateRange + ").";
             }
         }
 
@@ -655,19 +669,25 @@ namespace FinalsCode
 
         private void dtpResPickupDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromPickup(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
         private void dtpResReturnDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromReturn(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
         private void numResDays_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromDays(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
@@ -678,13 +698,17 @@ namespace FinalsCode
 
         private void dtpWalkReturnDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromReturn(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
         private void numWalkDays_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromDays(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
@@ -729,6 +753,7 @@ namespace FinalsCode
                 txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
                 txtResAddress, txtResNotes, cmbResPickupLocation, cmbResPaymentMethod,
                 dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
@@ -743,6 +768,7 @@ namespace FinalsCode
                 txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
                 txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
                 dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
@@ -927,7 +953,7 @@ namespace FinalsCode
                 lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & IDs stored in " + folderPath + "!";
 
                 MessageBox.Show(
-                    rentals.Count + " Reservation(s) Saved to SQL Database!\n\n" +
+                    rentals.Count + " Reservation(s) Saved!\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
                     "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Location: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
@@ -1078,7 +1104,7 @@ namespace FinalsCode
             string err;
             if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err))
             {
-                MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully saved into SQL Server (Cars table)!",
+                MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully Added!",
                     "Saved to Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 txtAddBrand.Clear();
