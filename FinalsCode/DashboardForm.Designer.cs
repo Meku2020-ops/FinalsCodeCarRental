@@ -1997,6 +1997,7 @@ namespace FinalsCode
             gridRentals.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             gridRentals.Dock = DockStyle.Fill;
             gridRentals.Location = new Point(0, 56);
+            gridRentals.MultiSelect = true;
             gridRentals.Name = "gridRentals";
             gridRentals.ReadOnly = true;
             gridRentals.RowHeadersVisible = false;
@@ -2030,7 +2031,7 @@ namespace FinalsCode
             btnActivatePickup.Name = "btnActivatePickup";
             btnActivatePickup.Size = new Size(236, 40);
             btnActivatePickup.TabIndex = 2;
-            btnActivatePickup.Text = "🚘 Assign to Next Reserved";
+            btnActivatePickup.Text = "✅ Confirm Pickup / Activate";
             btnActivatePickup.UseVisualStyleBackColor = false;
             btnActivatePickup.Click += btnActivatePickup_Click;
             // 
@@ -2061,7 +2062,7 @@ namespace FinalsCode
             lblRentalsNotice.Name = "lblRentalsNotice";
             lblRentalsNotice.Size = new Size(360, 30);
             lblRentalsNotice.TabIndex = 0;
-            lblRentalsNotice.Text = "💡 Return an Active rental, then assign the Available car to the next Reserved client.";
+            lblRentalsNotice.Text = "💡 Select one or more rows to process returns or confirm pickup / activate Reserved bookings.";
             // 
             // rentalsHeaderPanel
             // 

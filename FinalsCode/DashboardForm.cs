@@ -1001,123 +1001,162 @@ namespace FinalsCode
         {
             if (gridRentals.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Please select an Active rental row to process the return.", "Selection Required",
+                MessageBox.Show("Please select one or more Active rental rows to process the return.", "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            string rawId = gridRentals.SelectedRows[0].Cells["RentalId"].Value?.ToString() ?? "";
-            string cleanId = rawId.Replace("#", "").Trim();
-            string currentStatus = gridRentals.SelectedRows[0].Cells["Status"].Value?.ToString() ?? "";
-
-            if (currentStatus != "Active")
+            // Collect all selected Active rental IDs
+            var activeIds = new List<int>();
+            foreach (DataGridViewRow row in gridRentals.SelectedRows)
             {
+                string status = row.Cells["Status"].Value?.ToString() ?? "";
+                if (status != "Active") continue;
+
+                string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
+                if (int.TryParse(rawId.Replace("#", "").Trim(), out int rentalId))
+                {
+                    activeIds.Add(rentalId);
+                }
+            }
+
+            if (activeIds.Count == 0)
+            {
+                string firstStatus = gridRentals.SelectedRows[0].Cells["Status"].Value?.ToString() ?? "";
                 MessageBox.Show(
                     "Process Return is for Active rentals only.\n\n" +
-                    "Selected row status: " + currentStatus + "\n\n" +
-                    "• After check-in, use the blue '🚘 Assign to Next Reserved' button on the Returned row.\n" +
-                    "• To activate a Reserved booking directly, select that Reserved row and use Assign to Next Reserved.",
+                    "Selected row status: " + firstStatus + "\n\n" +
+                    "• To confirm pickup and make Reserved booking(s) Active, use '✅ Confirm Pickup / Activate'.",
                     "Wrong Status", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int rentalId;
-            if (int.TryParse(cleanId, out rentalId))
+            int successCount = 0;
+            string summary = "";
+            foreach (int rentalId in activeIds)
             {
                 string msg;
                 if (CarRentalService.ReturnCar(rentalId, out msg))
                 {
-                    MessageBox.Show(msg, "Return Processed in SQL Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    LoadAllData();
+                    successCount++;
+                    summary += "✔ " + msg + "\n";
                 }
                 else
                 {
-                    MessageBox.Show(msg, "Info", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    summary += "⚠ #" + rentalId + ": " + msg + "\n";
                 }
+            }
+
+            MessageBox.Show(summary.TrimEnd(), "Return Processed (" + successCount + "/" + activeIds.Count + ")",
+                MessageBoxButtons.OK, successCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (successCount > 0)
+            {
+                LoadAllData();
             }
         }
 
-        // After a return (or on a Reserved row), give the Available car to the next Reserved client
+        // Staff activates one or more selected Reserved bookings (picked up), or assigns Returned cars to next Reserved client
         private void btnActivatePickup_Click(object sender, EventArgs e)
         {
             if (gridRentals.SelectedRows.Count == 0)
             {
                 MessageBox.Show(
-                    "Please select a Returned rental (the car that was just checked in) or a Reserved booking.",
+                    "Please select one or more Reserved bookings (to mark picked up / Active), or Returned rentals (to assign to the next Reserved client).",
                     "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            string rawId = gridRentals.SelectedRows[0].Cells["RentalId"].Value?.ToString() ?? "";
-            string cleanId = rawId.Replace("#", "").Trim();
-            string currentStatus = gridRentals.SelectedRows[0].Cells["Status"].Value?.ToString() ?? "";
-            string carName = gridRentals.SelectedRows[0].Cells["Car"].Value?.ToString() ?? "this vehicle";
+            var reservedIds = new List<int>();
+            var returnedIds = new List<int>();
+            int activeSelectedCount = 0;
 
-            if (currentStatus == "Active")
+            foreach (DataGridViewRow row in gridRentals.SelectedRows)
             {
-                MessageBox.Show(
-                    "This rental is still Active.\n\n" +
-                    "Use the orange '🔑 Process Return / Check-In' button first. After the car is Returned/Available, assign it to the next Reserved client.",
-                    "Return Required First", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                string status = row.Cells["Status"].Value?.ToString() ?? "";
+                string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
+                if (!int.TryParse(rawId.Replace("#", "").Trim(), out int rentalId))
+                    continue;
+
+                if (status == "Reserved")
+                    reservedIds.Add(rentalId);
+                else if (status == "Returned")
+                    returnedIds.Add(rentalId);
+                else if (status == "Active")
+                    activeSelectedCount++;
             }
 
-            int rentalId;
-            if (!int.TryParse(cleanId, out rentalId))
-                return;
-
-            if (currentStatus == "Returned")
+            if (reservedIds.Count == 0 && returnedIds.Count == 0)
             {
-                DialogResult confirm = MessageBox.Show(
-                    "Assign " + carName + " (returned rental #" + rentalId + ") to the next Reserved client waiting for this vehicle?\n\n" +
-                    "The reservation will become Active and the car will be marked Rented.",
-                    "Assign Available Car",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
-
-                if (confirm != DialogResult.Yes) return;
-
-                string msg;
-                if (CarRentalService.AssignReturnedCarToNextReservation(rentalId, out msg))
+                if (activeSelectedCount > 0)
                 {
-                    MessageBox.Show(msg, "Assigned to Next Reserved Client", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    LoadAllData();
+                    MessageBox.Show(
+                        "The selected rental(s) are already Active (picked up).\n\n" +
+                        "Use the orange '🔑 Process Return / Check-In' button when the vehicle(s) are returned.",
+                        "Already Active", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else
                 {
-                    MessageBox.Show(msg, "Cannot Assign", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(
+                        "Please select at least one Reserved booking to activate pickup, or a Returned rental to assign to the next Reserved client.",
+                        "Wrong Status", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 return;
             }
 
-            if (currentStatus != "Reserved")
-            {
-                MessageBox.Show(
-                    "Select a Returned rental to assign that Available car, or a Reserved booking to activate pickup.\n\n" +
-                    "Selected row status: " + currentStatus,
-                    "Wrong Status", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+            int totalToProcess = reservedIds.Count + returnedIds.Count;
+            string confirmPrompt = reservedIds.Count > 0 && returnedIds.Count == 0
+                ? "Confirm pickup and activate " + reservedIds.Count + " selected Reserved booking(s)?\n\nThey will be marked as ACTIVE and their vehicles as RENTED."
+                : "Process " + totalToProcess + " selected row(s) (" + reservedIds.Count + " Reserved pickup, " + returnedIds.Count + " Returned next-assign)?";
 
-            DialogResult confirmReserved = MessageBox.Show(
-                "Confirm that the car is ready for pickup and activate Reservation #" + rentalId + "?\n\n" +
-                "This will mark the booking as ACTIVE and the vehicle as RENTED.",
-                "Confirm Pickup Activation",
+            DialogResult confirm = MessageBox.Show(
+                confirmPrompt,
+                "Confirm Pickup / Activation",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
-            if (confirmReserved != DialogResult.Yes) return;
+            if (confirm != DialogResult.Yes) return;
 
-            string activateMsg;
-            if (CarRentalService.ActivateReservation(rentalId, out activateMsg))
+            int successCount = 0;
+            string summary = "";
+
+            foreach (int rentalId in reservedIds)
             {
-                MessageBox.Show(activateMsg, "Pickup Activated", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                LoadAllData();
+                string msg;
+                if (CarRentalService.ActivateReservation(rentalId, out msg))
+                {
+                    successCount++;
+                    summary += "✔ " + msg + "\n";
+                }
+                else
+                {
+                    summary += "⚠ #" + rentalId + ": " + msg + "\n";
+                }
             }
-            else
+
+            foreach (int rentalId in returnedIds)
             {
-                MessageBox.Show(activateMsg, "Cannot Activate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string msg;
+                if (CarRentalService.AssignReturnedCarToNextReservation(rentalId, out msg))
+                {
+                    successCount++;
+                    summary += "✔ " + msg + "\n";
+                }
+                else
+                {
+                    summary += "⚠ #" + rentalId + ": " + msg + "\n";
+                }
+            }
+
+            MessageBox.Show(summary.TrimEnd(),
+                "Pickup Activation Result (" + successCount + "/" + totalToProcess + ")",
+                MessageBoxButtons.OK,
+                successCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (successCount > 0)
+            {
+                LoadAllData();
             }
         }
 
