@@ -49,7 +49,6 @@ namespace FinalsCode
         public decimal TotalRevenue { get; set; }
     }
 
-    // Represents one selected vehicle and its pick-up / return deadlines in a multi-car booking
     public class BookingCartItem
     {
         public int CarId { get; set; }
