@@ -175,6 +175,7 @@ namespace FinalsCode
             btnReturnCar = new Button();
             lblRentalsNotice = new Label();
             rentalsHeaderPanel = new Panel();
+            btnViewRentalIds = new Button();
             lblRentalsTitle = new Label();
             panelDatabase = new Panel();
             dbCard = new Panel();
@@ -2180,6 +2181,7 @@ namespace FinalsCode
             gridRentals.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridRentals.Size = new Size(857, 514);
             gridRentals.TabIndex = 1;
+            gridRentals.CellDoubleClick += gridRentals_CellDoubleClick;
             // 
             // rentalsActionPanel
             // 
@@ -2243,6 +2245,7 @@ namespace FinalsCode
             // rentalsHeaderPanel
             // 
             rentalsHeaderPanel.BackColor = Color.White;
+            rentalsHeaderPanel.Controls.Add(btnViewRentalIds);
             rentalsHeaderPanel.Controls.Add(lblRentalsTitle);
             rentalsHeaderPanel.Dock = DockStyle.Top;
             rentalsHeaderPanel.Location = new Point(0, 0);
@@ -2250,6 +2253,23 @@ namespace FinalsCode
             rentalsHeaderPanel.Padding = new Padding(14);
             rentalsHeaderPanel.Size = new Size(857, 56);
             rentalsHeaderPanel.TabIndex = 0;
+            // 
+            // btnViewRentalIds
+            // 
+            btnViewRentalIds.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnViewRentalIds.BackColor = Color.FromArgb(24, 30, 38);
+            btnViewRentalIds.Cursor = Cursors.Hand;
+            btnViewRentalIds.FlatAppearance.BorderSize = 0;
+            btnViewRentalIds.FlatStyle = FlatStyle.Flat;
+            btnViewRentalIds.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnViewRentalIds.ForeColor = Color.FromArgb(167, 243, 208);
+            btnViewRentalIds.Location = new Point(668, 10);
+            btnViewRentalIds.Name = "btnViewRentalIds";
+            btnViewRentalIds.Size = new Size(172, 36);
+            btnViewRentalIds.TabIndex = 1;
+            btnViewRentalIds.Text = "🪪 View Customer IDs";
+            btnViewRentalIds.UseVisualStyleBackColor = false;
+            btnViewRentalIds.Click += btnViewRentalIds_Click;
             // 
             // lblRentalsTitle
             // 
@@ -2530,6 +2550,7 @@ namespace FinalsCode
         private Button btnAddCar;
         private Panel panelRentals;
         private Panel rentalsHeaderPanel;
+        private Button btnViewRentalIds;
         private Label lblRentalsTitle;
         private Button btnActivatePickup;
         private Button btnReturnCar;

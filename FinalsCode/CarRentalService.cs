@@ -340,6 +340,22 @@ WHERE CarId = @CarId
             return fallback;
         }
 
+        // Resolves a stored relative Assets\Ids\... path back to an absolute path on the current machine
+        public static string ResolveAssetPath(string storedPath)
+        {
+            if (string.IsNullOrWhiteSpace(storedPath)) return "";
+            if (Path.IsPathRooted(storedPath)) return storedPath;
+
+            string idsRoot = GetIdsRootFolder(); // ...\Assets\Ids
+            string? assetsDir = Directory.GetParent(idsRoot)?.FullName;
+            string? rootDir = assetsDir != null ? Directory.GetParent(assetsDir)?.FullName : null;
+            if (!string.IsNullOrWhiteSpace(rootDir))
+            {
+                return Path.Combine(rootDir, storedPath);
+            }
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, storedPath);
+        }
+
         private static string SanitizeFolderOrFilePart(string text)
         {
             string clean = text.Trim();

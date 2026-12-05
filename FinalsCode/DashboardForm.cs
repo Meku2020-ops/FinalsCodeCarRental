@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -297,6 +298,7 @@ namespace FinalsCode
                     idPhotoStatus,
                     r.Status
                 );
+                gridRentals.Rows[idx].Tag = r;
 
                 if (r.Status == "Active")
                 {
@@ -1273,6 +1275,206 @@ namespace FinalsCode
             {
                 LoadAllData();
             }
+        }
+
+        private void btnViewRentalIds_Click(object sender, EventArgs e)
+        {
+            ShowSelectedRentalIdPhotos();
+        }
+
+        private void gridRentals_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0)
+            {
+                ShowSelectedRentalIdPhotos();
+            }
+        }
+
+        private void ShowSelectedRentalIdPhotos()
+        {
+            if (gridRentals.SelectedRows.Count == 0)
+            {
+                MessageBox.Show("Please select a rental row first to view the customer's ID pictures.",
+                    "Selection Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            Rental? selectedRental = gridRentals.SelectedRows[0].Tag as Rental;
+            if (selectedRental == null)
+            {
+                MessageBox.Show("Could not load details for the selected rental.",
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string licenseFullPath = CarRentalService.ResolveAssetPath(selectedRental.DriverLicensePath);
+            string validIdFullPath = CarRentalService.ResolveAssetPath(selectedRental.ValidIdPath);
+
+            using (Form viewer = new Form())
+            {
+                viewer.Text = "Customer ID Photos — Rental #" + selectedRental.RentalId + " (" + selectedRental.CustomerName + ")";
+                viewer.Size = new Size(860, 540);
+                viewer.StartPosition = FormStartPosition.CenterParent;
+                viewer.BackColor = Color.FromArgb(241, 245, 249);
+                viewer.FormBorderStyle = FormBorderStyle.FixedDialog;
+                viewer.MaximizeBox = false;
+                viewer.MinimizeBox = false;
+
+                Label header = new Label
+                {
+                    Text = "👤 " + selectedRental.CustomerName + "   |   Rental #" + selectedRental.RentalId +
+                           "   |   Valid ID: " + (string.IsNullOrWhiteSpace(selectedRental.IdType) ? "N/A" : selectedRental.IdType),
+                    Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(15, 23, 42),
+                    BackColor = Color.White,
+                    Dock = DockStyle.Top,
+                    Height = 46,
+                    Padding = new Padding(16, 12, 16, 0)
+                };
+
+                TableLayoutPanel split = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Fill,
+                    ColumnCount = 2,
+                    RowCount = 1,
+                    Padding = new Padding(16)
+                };
+                split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+                split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+                split.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+                Panel leftCard = CreateIdPhotoCard("🪪 Driver's License", licenseFullPath);
+                Panel rightCard = CreateIdPhotoCard("🪪 Valid ID (" + (string.IsNullOrWhiteSpace(selectedRental.IdType) ? "Secondary ID" : selectedRental.IdType) + ")", validIdFullPath);
+                split.Controls.Add(leftCard, 0, 0);
+                split.Controls.Add(rightCard, 1, 0);
+
+                Panel footer = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(16, 10, 16, 10)
+                };
+
+                Button btnOpenFolder = new Button
+                {
+                    Text = "📂 Open Customer ID Folder",
+                    BackColor = Color.FromArgb(37, 99, 235),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(210, 36),
+                    Location = new Point(16, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnOpenFolder.FlatAppearance.BorderSize = 0;
+                btnOpenFolder.Click += (s, ev) =>
+                {
+                    string folder = Path.GetDirectoryName(licenseFullPath) ?? "";
+                    if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                    {
+                        folder = Path.GetDirectoryName(validIdFullPath) ?? "";
+                    }
+                    if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
+                    {
+                        Process.Start("explorer.exe", folder);
+                    }
+                    else
+                    {
+                        MessageBox.Show("No saved ID folder was found for this rental.",
+                            "Folder Not Found", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                };
+
+                Button btnClose = new Button
+                {
+                    Text = "Close",
+                    BackColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Color.FromArgb(30, 41, 59),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(110, 36),
+                    Location = new Point(718, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnClose.FlatAppearance.BorderSize = 0;
+                btnClose.Click += (s, ev) => viewer.Close();
+
+                footer.Controls.Add(btnOpenFolder);
+                footer.Controls.Add(btnClose);
+
+                viewer.Controls.Add(split);
+                viewer.Controls.Add(footer);
+                viewer.Controls.Add(header);
+                viewer.ShowDialog(this);
+            }
+        }
+
+        private Panel CreateIdPhotoCard(string title, string imagePath)
+        {
+            Panel card = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.White,
+                Margin = new Padding(8),
+                Padding = new Padding(12)
+            };
+
+            Label lblTitle = new Label
+            {
+                Text = title,
+                Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(15, 23, 42),
+                Dock = DockStyle.Top,
+                Height = 26
+            };
+
+            PictureBox pic = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.FromArgb(248, 250, 252),
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            Label lblPath = new Label
+            {
+                Font = new Font("Segoe UI", 8F),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                Dock = DockStyle.Bottom,
+                Height = 32,
+                AutoEllipsis = true,
+                Padding = new Padding(0, 6, 0, 0)
+            };
+
+            if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
+            {
+                try
+                {
+                    // Load bytes into memory so the image file on disk isn't locked
+                    byte[] bytes = File.ReadAllBytes(imagePath);
+                    using (MemoryStream ms = new MemoryStream(bytes))
+                    using (Image img = Image.FromStream(ms))
+                    {
+                        pic.Image = new Bitmap(img);
+                    }
+                    lblPath.Text = "File: " + Path.GetFileName(imagePath);
+                }
+                catch
+                {
+                    lblPath.Text = "Could not load image: " + Path.GetFileName(imagePath);
+                }
+            }
+            else
+            {
+                lblPath.ForeColor = Color.OrangeRed;
+                lblPath.Text = "No photo attached or file not found on disk.";
+            }
+
+            card.Controls.Add(pic);
+            card.Controls.Add(lblPath);
+            card.Controls.Add(lblTitle);
+            return card;
         }
 
         private void ShowView(Panel targetPanel, string title, string subtitle, Button activeButton)
