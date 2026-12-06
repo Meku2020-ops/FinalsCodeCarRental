@@ -73,6 +73,19 @@ namespace FinalsCode
         public DateTime CreatedAt { get; set; } = DateTime.Now;
     }
 
+    public class CustomerProfile
+    {
+        public string CustomerName { get; set; } = "";
+        public string CustomerPhone { get; set; } = "";
+        public string CustomerEmail { get; set; } = "";
+        public string IdType { get; set; } = "";
+        public string CustomerAddress { get; set; } = "";
+        public string DriverLicensePath { get; set; } = "";
+        public string ValidIdPath { get; set; } = "";
+        public int TotalBookings { get; set; }
+        public DateTime LastBookingDate { get; set; }
+    }
+
     public static class CarRentalService
     {
         private static readonly string PrimaryConnectionString =
@@ -510,24 +523,38 @@ WHERE CarId = @CarId
             {
                 string customerFolder = GetOrCreateCustomerIdFolder(customerName, out reusedExistingFolder);
                 string folderName = Path.GetFileName(customerFolder);
+                string folderPrefix = Path.GetFullPath(customerFolder) + Path.DirectorySeparatorChar;
                 string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
 
-                string licenseExt = Path.GetExtension(driverLicenseSourcePath);
-                if (string.IsNullOrWhiteSpace(licenseExt)) licenseExt = ".jpg";
-                string licenseFileName = "DriversLicense_" + timestamp + licenseExt;
-                string licenseDest = Path.Combine(customerFolder, licenseFileName);
-                File.Copy(driverLicenseSourcePath, licenseDest, true);
+                if (Path.GetFullPath(driverLicenseSourcePath).StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, Path.GetFileName(driverLicenseSourcePath));
+                }
+                else
+                {
+                    string licenseExt = Path.GetExtension(driverLicenseSourcePath);
+                    if (string.IsNullOrWhiteSpace(licenseExt)) licenseExt = ".jpg";
+                    string licenseFileName = "DriversLicense_" + timestamp + licenseExt;
+                    string licenseDest = Path.Combine(customerFolder, licenseFileName);
+                    File.Copy(driverLicenseSourcePath, licenseDest, true);
+                    savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, licenseFileName);
+                }
 
-                string validIdExt = Path.GetExtension(validIdSourcePath);
-                if (string.IsNullOrWhiteSpace(validIdExt)) validIdExt = ".jpg";
-                string safeIdType = SanitizeFolderOrFilePart(string.IsNullOrWhiteSpace(idType) ? "ValidID" : idType).Replace(" ", "");
-                string validIdFileName = "ValidID_" + safeIdType + "_" + timestamp + validIdExt;
-                string validIdDest = Path.Combine(customerFolder, validIdFileName);
-                File.Copy(validIdSourcePath, validIdDest, true);
+                if (Path.GetFullPath(validIdSourcePath).StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, Path.GetFileName(validIdSourcePath));
+                }
+                else
+                {
+                    string validIdExt = Path.GetExtension(validIdSourcePath);
+                    if (string.IsNullOrWhiteSpace(validIdExt)) validIdExt = ".jpg";
+                    string safeIdType = SanitizeFolderOrFilePart(string.IsNullOrWhiteSpace(idType) ? "ValidID" : idType).Replace(" ", "");
+                    string validIdFileName = "ValidID_" + safeIdType + "_" + timestamp + validIdExt;
+                    string validIdDest = Path.Combine(customerFolder, validIdFileName);
+                    File.Copy(validIdSourcePath, validIdDest, true);
+                    savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, validIdFileName);
+                }
 
-                // Store portable relative paths using Path.Combine
-                savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, licenseFileName);
-                savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, validIdFileName);
                 return true;
             }
             catch (Exception ex)
@@ -535,6 +562,63 @@ WHERE CarId = @CarId
                 error = "Could not save ID photos: " + ex.Message;
                 return false;
             }
+        }
+
+        public static List<CustomerProfile> GetCustomerHistory()
+        {
+            var list = new List<CustomerProfile>();
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string sql = @"
+WITH Ranked AS (
+    SELECT
+        CustomerName,
+        CustomerPhone,
+        ISNULL(CustomerEmail, '') AS CustomerEmail,
+        ISNULL(IdType, '') AS IdType,
+        ISNULL(CustomerAddress, '') AS CustomerAddress,
+        ISNULL(DriverLicensePath, '') AS DriverLicensePath,
+        ISNULL(ValidIdPath, '') AS ValidIdPath,
+        RentDate,
+        RentalId,
+        ROW_NUMBER() OVER (PARTITION BY LOWER(LTRIM(RTRIM(CustomerName))) ORDER BY RentalId DESC) AS rn,
+        COUNT(*) OVER (PARTITION BY LOWER(LTRIM(RTRIM(CustomerName)))) AS TotalBookings
+    FROM Rentals
+    WHERE LTRIM(RTRIM(CustomerName)) <> ''
+)
+SELECT CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress,
+       DriverLicensePath, ValidIdPath, RentDate AS LastBookingDate, TotalBookings
+FROM Ranked
+WHERE rn = 1
+ORDER BY RentalId DESC";
+
+                    using (SqlCommand cmd = new SqlCommand(sql, con))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new CustomerProfile
+                            {
+                                CustomerName = reader["CustomerName"].ToString()!,
+                                CustomerPhone = reader["CustomerPhone"].ToString()!,
+                                CustomerEmail = reader["CustomerEmail"].ToString()!,
+                                IdType = reader["IdType"].ToString()!,
+                                CustomerAddress = reader["CustomerAddress"].ToString()!,
+                                DriverLicensePath = reader["DriverLicensePath"].ToString()!,
+                                ValidIdPath = reader["ValidIdPath"].ToString()!,
+                                LastBookingDate = Convert.ToDateTime(reader["LastBookingDate"]),
+                                TotalBookings = Convert.ToInt32(reader["TotalBookings"])
+                            });
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return list;
         }
 
         public static List<Rental> GetRentals()

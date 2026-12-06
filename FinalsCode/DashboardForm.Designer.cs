@@ -99,6 +99,7 @@ namespace FinalsCode
             lblResCustName = new Label();
             lblResFormSub = new Label();
             lblResFormTitle = new Label();
+            btnResHistory = new Button();
             panelWalkIn = new Panel();
             walkSplitLayout = new TableLayoutPanel();
             walkSummaryCard = new Panel();
@@ -150,6 +151,7 @@ namespace FinalsCode
             lblWalkCustName = new Label();
             lblWalkFormSub = new Label();
             lblWalkFormTitle = new Label();
+            btnWalkHistory = new Button();
             panelFleet = new Panel();
             gridFleet = new DataGridView();
             fleetHeaderPanel = new Panel();
@@ -883,6 +885,7 @@ namespace FinalsCode
             resFormCard.Controls.Add(lblResCustName);
             resFormCard.Controls.Add(lblResFormSub);
             resFormCard.Controls.Add(lblResFormTitle);
+            resFormCard.Controls.Add(btnResHistory);
             resFormCard.Dock = DockStyle.Fill;
             resFormCard.Location = new Point(308, 0);
             resFormCard.Margin = new Padding(0);
@@ -1301,6 +1304,22 @@ namespace FinalsCode
             lblResFormTitle.TabIndex = 0;
             lblResFormTitle.Text = "📝 Customer Reservation Fill-Up Form";
             // 
+            // btnResHistory
+            // 
+            btnResHistory.BackColor = Color.FromArgb(236, 253, 245);
+            btnResHistory.Cursor = Cursors.Hand;
+            btnResHistory.FlatAppearance.BorderColor = Color.FromArgb(16, 185, 129);
+            btnResHistory.FlatStyle = FlatStyle.Flat;
+            btnResHistory.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnResHistory.ForeColor = Color.FromArgb(5, 150, 105);
+            btnResHistory.Location = new Point(350, 12);
+            btnResHistory.Name = "btnResHistory";
+            btnResHistory.Size = new Size(146, 30);
+            btnResHistory.TabIndex = 34;
+            btnResHistory.Text = "🕒 Fill from History";
+            btnResHistory.UseVisualStyleBackColor = false;
+            btnResHistory.Click += btnResHistory_Click;
+            // 
             // panelWalkIn
             // 
             panelWalkIn.Controls.Add(walkSplitLayout);
@@ -1521,6 +1540,7 @@ namespace FinalsCode
             walkFormCard.Controls.Add(lblWalkCustName);
             walkFormCard.Controls.Add(lblWalkFormSub);
             walkFormCard.Controls.Add(lblWalkFormTitle);
+            walkFormCard.Controls.Add(btnWalkHistory);
             walkFormCard.Dock = DockStyle.Fill;
             walkFormCard.Location = new Point(308, 0);
             walkFormCard.Margin = new Padding(0);
@@ -1938,6 +1958,22 @@ namespace FinalsCode
             lblWalkFormTitle.Size = new Size(288, 23);
             lblWalkFormTitle.TabIndex = 0;
             lblWalkFormTitle.Text = "🚶 Customer Walk-In Fill-Up Form";
+            // 
+            // btnWalkHistory
+            // 
+            btnWalkHistory.BackColor = Color.FromArgb(236, 253, 245);
+            btnWalkHistory.Cursor = Cursors.Hand;
+            btnWalkHistory.FlatAppearance.BorderColor = Color.FromArgb(16, 185, 129);
+            btnWalkHistory.FlatStyle = FlatStyle.Flat;
+            btnWalkHistory.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnWalkHistory.ForeColor = Color.FromArgb(5, 150, 105);
+            btnWalkHistory.Location = new Point(350, 12);
+            btnWalkHistory.Name = "btnWalkHistory";
+            btnWalkHistory.Size = new Size(146, 30);
+            btnWalkHistory.TabIndex = 34;
+            btnWalkHistory.Text = "🕒 Fill from History";
+            btnWalkHistory.UseVisualStyleBackColor = false;
+            btnWalkHistory.Click += btnWalkHistory_Click;
             // 
             // panelFleet
             // 
@@ -2592,6 +2628,7 @@ namespace FinalsCode
         private TableLayoutPanel resSplitLayout;
         private Panel resFormCard;
         private Label lblResFormTitle;
+        private Button btnResHistory;
         private Label lblResFormSub;
         private Label lblResCustName;
         private TextBox txtResCustName;
@@ -2640,6 +2677,7 @@ namespace FinalsCode
         private TableLayoutPanel walkSplitLayout;
         private Panel walkFormCard;
         private Label lblWalkFormTitle;
+        private Button btnWalkHistory;
         private Label lblWalkFormSub;
         private Label lblWalkCustName;
         private TextBox txtWalkCustName;

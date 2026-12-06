@@ -17,6 +17,7 @@ namespace FinalsCode
         private string _resValidIdSourcePath = "";
         private string _walkLicenseSourcePath = "";
         private string _walkValidIdSourcePath = "";
+        private List<CustomerProfile> _customerHistory = new List<CustomerProfile>();
 
         public DashboardForm()
         {
@@ -39,6 +40,15 @@ namespace FinalsCode
             CarRentalService.EnsureDatabaseTables(out _);
             LoadAllData();
             UpdateClock();
+
+            txtResCustName.Leave += (s, ev) => TryAutoFillCustomerFromName(
+                txtResCustName, txtResPhone, txtResEmail, cmbResIdType, txtResAddress,
+                ref _resLicenseSourcePath, ref _resValidIdSourcePath,
+                lblResLicenseFile, lblResValidIdFile, lblResFeedback);
+            txtWalkCustName.Leave += (s, ev) => TryAutoFillCustomerFromName(
+                txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType, txtWalkAddress,
+                ref _walkLicenseSourcePath, ref _walkValidIdSourcePath,
+                lblWalkLicenseFile, lblWalkValidIdFile, lblWalkFeedback);
 
             txtConnString.Text = CarRentalService.ConnectionString;
             if (cmbAddCategory.Items.Count > 0) cmbAddCategory.SelectedIndex = 0;
@@ -175,6 +185,267 @@ namespace FinalsCode
             RecalculateReservationCost();
             RecalculateWalkInCost();
             UpdateNotificationBadge();
+            RefreshCustomerHistoryAutocomplete();
+        }
+
+        private void RefreshCustomerHistoryAutocomplete()
+        {
+            _customerHistory = CarRentalService.GetCustomerHistory();
+
+            var source = new AutoCompleteStringCollection();
+            foreach (var profile in _customerHistory)
+            {
+                source.Add(profile.CustomerName);
+            }
+
+            foreach (TextBox nameBox in new[] { txtResCustName, txtWalkCustName })
+            {
+                nameBox.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+                nameBox.AutoCompleteSource = AutoCompleteSource.CustomSource;
+                nameBox.AutoCompleteCustomSource = source;
+            }
+        }
+
+        private void TryAutoFillCustomerFromName(
+            TextBox nameBox,
+            TextBox phoneBox,
+            TextBox emailBox,
+            ComboBox idTypeCombo,
+            TextBox addressBox,
+            ref string licenseSourcePath,
+            ref string validIdSourcePath,
+            Label licenseFileLabel,
+            Label validIdFileLabel,
+            Label feedbackLabel)
+        {
+            string typedName = nameBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(typedName) || !string.IsNullOrWhiteSpace(phoneBox.Text))
+            {
+                return;
+            }
+
+            CustomerProfile? match = _customerHistory.Find(
+                c => string.Equals(c.CustomerName.Trim(), typedName, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                ApplyCustomerProfile(
+                    match, nameBox, phoneBox, emailBox, idTypeCombo, addressBox,
+                    ref licenseSourcePath, ref validIdSourcePath,
+                    licenseFileLabel, validIdFileLabel, feedbackLabel);
+            }
+        }
+
+        private void ApplyCustomerProfile(
+            CustomerProfile profile,
+            TextBox nameBox,
+            TextBox phoneBox,
+            TextBox emailBox,
+            ComboBox idTypeCombo,
+            TextBox addressBox,
+            ref string licenseSourcePath,
+            ref string validIdSourcePath,
+            Label licenseFileLabel,
+            Label validIdFileLabel,
+            Label feedbackLabel)
+        {
+            nameBox.Text = profile.CustomerName;
+            phoneBox.Text = profile.CustomerPhone;
+            emailBox.Text = profile.CustomerEmail;
+            addressBox.Text = profile.CustomerAddress;
+
+            if (!string.IsNullOrWhiteSpace(profile.IdType))
+            {
+                int idx = idTypeCombo.Items.IndexOf(profile.IdType);
+                if (idx >= 0) idTypeCombo.SelectedIndex = idx;
+            }
+
+            string resolvedLicense = CarRentalService.ResolveAssetPath(profile.DriverLicensePath);
+            if (!string.IsNullOrWhiteSpace(resolvedLicense) && File.Exists(resolvedLicense))
+            {
+                licenseSourcePath = resolvedLicense;
+                licenseFileLabel.Text = "✔ History: " + Path.GetFileName(resolvedLicense);
+                licenseFileLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            }
+            else
+            {
+                licenseSourcePath = "";
+                licenseFileLabel.Text = "No file chosen";
+                licenseFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+            }
+
+            string resolvedValidId = CarRentalService.ResolveAssetPath(profile.ValidIdPath);
+            if (!string.IsNullOrWhiteSpace(resolvedValidId) && File.Exists(resolvedValidId))
+            {
+                validIdSourcePath = resolvedValidId;
+                validIdFileLabel.Text = "✔ History: " + Path.GetFileName(resolvedValidId);
+                validIdFileLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            }
+            else
+            {
+                validIdSourcePath = "";
+                validIdFileLabel.Text = "No file chosen";
+                validIdFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+            }
+
+            feedbackLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            feedbackLabel.Text = "✔ Auto-filled returning customer '" + profile.CustomerName + "' (" + profile.TotalBookings + " previous booking/s).";
+        }
+
+        private CustomerProfile? ShowCustomerHistoryPicker()
+        {
+            _customerHistory = CarRentalService.GetCustomerHistory();
+            if (_customerHistory.Count == 0)
+            {
+                MessageBox.Show("No previous customer records found yet.", "Customer History Empty",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
+
+            CustomerProfile? chosen = null;
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "🕒 Returning Customer History — Select to Auto-Fill";
+                dialog.Size = new Size(780, 480);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.BackColor = Color.FromArgb(241, 245, 249);
+                dialog.MinimizeBox = false;
+                dialog.MaximizeBox = false;
+
+                Panel topPanel = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 12, 14, 10)
+                };
+
+                TextBox txtSearch = new TextBox
+                {
+                    Dock = DockStyle.Fill,
+                    Font = new Font("Segoe UI", 10F),
+                    PlaceholderText = "🔍 Search by customer name, phone, email, or address..."
+                };
+                topPanel.Controls.Add(txtSearch);
+
+                DataGridView grid = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    ReadOnly = true,
+                    MultiSelect = false,
+                    AllowUserToAddRows = false,
+                    AllowUserToDeleteRows = false,
+                    AllowUserToResizeRows = false,
+                    RowHeadersVisible = false,
+                    BackgroundColor = Color.White,
+                    BorderStyle = BorderStyle.None,
+                    SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                };
+                StyleGrid(grid);
+                int cName = grid.Columns.Add("Name", "Customer Name");
+                int cPhone = grid.Columns.Add("Phone", "Phone");
+                int cEmail = grid.Columns.Add("Email", "Email");
+                int cId = grid.Columns.Add("IdType", "Valid ID");
+                int cCount = grid.Columns.Add("Bookings", "Bookings");
+                int cLast = grid.Columns.Add("LastDate", "Last Booking");
+                grid.Columns[cName].FillWeight = 24;
+                grid.Columns[cPhone].FillWeight = 16;
+                grid.Columns[cEmail].FillWeight = 22;
+                grid.Columns[cId].FillWeight = 16;
+                grid.Columns[cCount].FillWeight = 10;
+                grid.Columns[cLast].FillWeight = 12;
+
+                void PopulateGrid(string filter)
+                {
+                    grid.Rows.Clear();
+                    string q = filter.Trim().ToLower();
+                    foreach (var p in _customerHistory)
+                    {
+                        if (!string.IsNullOrEmpty(q))
+                        {
+                            bool match = p.CustomerName.ToLower().Contains(q) ||
+                                         p.CustomerPhone.ToLower().Contains(q) ||
+                                         p.CustomerEmail.ToLower().Contains(q) ||
+                                         p.CustomerAddress.ToLower().Contains(q);
+                            if (!match) continue;
+                        }
+
+                        int rowIdx = grid.Rows.Add(
+                            p.CustomerName,
+                            p.CustomerPhone,
+                            p.CustomerEmail,
+                            p.IdType,
+                            p.TotalBookings,
+                            p.LastBookingDate.ToString("yyyy-MM-dd"));
+                        grid.Rows[rowIdx].Tag = p;
+                    }
+                }
+
+                PopulateGrid("");
+                txtSearch.TextChanged += (s, ev) => PopulateGrid(txtSearch.Text);
+
+                void SelectCurrentAndClose()
+                {
+                    if (grid.SelectedRows.Count > 0 && grid.SelectedRows[0].Tag is CustomerProfile p)
+                    {
+                        chosen = p;
+                        dialog.DialogResult = DialogResult.OK;
+                        dialog.Close();
+                    }
+                }
+
+                grid.CellDoubleClick += (s, ev) =>
+                {
+                    if (ev.RowIndex >= 0) SelectCurrentAndClose();
+                };
+
+                Panel bottomPanel = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 10, 14, 10)
+                };
+
+                Button btnSelect = new Button
+                {
+                    Text = "✔ Fill Form with Selected Customer",
+                    BackColor = Color.FromArgb(5, 150, 105),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(250, 36),
+                    Location = new Point(14, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnSelect.FlatAppearance.BorderSize = 0;
+                btnSelect.Click += (s, ev) => SelectCurrentAndClose();
+
+                Button btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    BackColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Color.FromArgb(51, 65, 85),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(100, 36),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Location = new Point(dialog.ClientSize.Width - 114, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnCancel.FlatAppearance.BorderSize = 0;
+                btnCancel.Click += (s, ev) => dialog.Close();
+
+                bottomPanel.Controls.Add(btnSelect);
+                bottomPanel.Controls.Add(btnCancel);
+
+                dialog.Controls.Add(grid);
+                dialog.Controls.Add(topPanel);
+                dialog.Controls.Add(bottomPanel);
+                dialog.ShowDialog(this);
+            }
+
+            return chosen;
         }
 
         private void UpdateNotificationBadge()
@@ -933,6 +1204,30 @@ namespace FinalsCode
         private void btnWalkUploadValidId_Click(object sender, EventArgs e)
         {
             PickIdPhoto(ref _walkValidIdSourcePath, lblWalkValidIdFile, "Select Valid ID Photo");
+        }
+
+        private void btnResHistory_Click(object sender, EventArgs e)
+        {
+            CustomerProfile? profile = ShowCustomerHistoryPicker();
+            if (profile != null)
+            {
+                ApplyCustomerProfile(
+                    profile, txtResCustName, txtResPhone, txtResEmail, cmbResIdType, txtResAddress,
+                    ref _resLicenseSourcePath, ref _resValidIdSourcePath,
+                    lblResLicenseFile, lblResValidIdFile, lblResFeedback);
+            }
+        }
+
+        private void btnWalkHistory_Click(object sender, EventArgs e)
+        {
+            CustomerProfile? profile = ShowCustomerHistoryPicker();
+            if (profile != null)
+            {
+                ApplyCustomerProfile(
+                    profile, txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType, txtWalkAddress,
+                    ref _walkLicenseSourcePath, ref _walkValidIdSourcePath,
+                    lblWalkLicenseFile, lblWalkValidIdFile, lblWalkFeedback);
+            }
         }
 
         private void btnResClear_Click(object sender, EventArgs e)
