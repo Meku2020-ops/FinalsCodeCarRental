@@ -28,6 +28,7 @@ namespace FinalsCode
             lblBrandSub = new Label();
             lblLogo = new Label();
             topBarPanel = new Panel();
+            btnNotifications = new Button();
             lblStatusBadge = new Label();
             lblLiveClock = new Label();
             lblPageSubtitle = new Label();
@@ -391,6 +392,7 @@ namespace FinalsCode
             // topBarPanel
             // 
             topBarPanel.BackColor = Color.FromArgb(250, 250, 252);
+            topBarPanel.Controls.Add(btnNotifications);
             topBarPanel.Controls.Add(lblStatusBadge);
             topBarPanel.Controls.Add(lblLiveClock);
             topBarPanel.Controls.Add(lblPageSubtitle);
@@ -401,6 +403,23 @@ namespace FinalsCode
             topBarPanel.Padding = new Padding(24, 12, 24, 12);
             topBarPanel.Size = new Size(897, 75);
             topBarPanel.TabIndex = 1;
+            // 
+            // btnNotifications
+            // 
+            btnNotifications.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnNotifications.BackColor = Color.FromArgb(241, 245, 249);
+            btnNotifications.Cursor = Cursors.Hand;
+            btnNotifications.FlatAppearance.BorderSize = 0;
+            btnNotifications.FlatStyle = FlatStyle.Flat;
+            btnNotifications.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnNotifications.ForeColor = Color.FromArgb(71, 85, 105);
+            btnNotifications.Location = new Point(565, 39);
+            btnNotifications.Name = "btnNotifications";
+            btnNotifications.Size = new Size(170, 26);
+            btnNotifications.TabIndex = 4;
+            btnNotifications.Text = "🔔 Notifications (0)";
+            btnNotifications.UseVisualStyleBackColor = false;
+            btnNotifications.Click += btnNotifications_Click;
             // 
             // lblStatusBadge
             // 
@@ -1038,7 +1057,7 @@ namespace FinalsCode
             cmbResPickupLocation.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbResPickupLocation.Font = new Font("Segoe UI", 9.5F);
             cmbResPickupLocation.FormattingEnabled = true;
-            cmbResPickupLocation.Items.AddRange(new object[] { "Main Office (Showroom)", "Airport Terminal", "Downtown Branch", "Hotel / Home Delivery" });
+            cmbResPickupLocation.Items.AddRange(new object[] { "Main Office (Showroom)", "Airport Terminal (Clark Pampanga)", "Airport Terminal (NAIA)", "Hotel / Home Delivery" });
             cmbResPickupLocation.Location = new Point(18, 389);
             cmbResPickupLocation.Name = "cmbResPickupLocation";
             cmbResPickupLocation.Size = new Size(232, 25);
@@ -2511,6 +2530,7 @@ namespace FinalsCode
         private Label lblPageSubtitle;
         private Label lblLiveClock;
         private Label lblStatusBadge;
+        private Button btnNotifications;
         private Panel mainContainerPanel;
         private Panel panelOverview;
         private TableLayoutPanel overviewStatsLayout;

@@ -174,6 +174,134 @@ namespace FinalsCode
             PopulateWalkInCarComboBox();
             RecalculateReservationCost();
             RecalculateWalkInCost();
+            UpdateNotificationBadge();
+        }
+
+        private void UpdateNotificationBadge()
+        {
+            int unread = CarRentalService.GetUnreadNotificationCount();
+            if (unread > 0)
+            {
+                btnNotifications.BackColor = Color.FromArgb(254, 243, 199);
+                btnNotifications.ForeColor = Color.FromArgb(146, 64, 14);
+                btnNotifications.Text = "🔔 Pickup Alerts (" + unread + ")";
+            }
+            else
+            {
+                btnNotifications.BackColor = Color.FromArgb(241, 245, 249);
+                btnNotifications.ForeColor = Color.FromArgb(71, 85, 105);
+                btnNotifications.Text = "🔔 Notifications (0)";
+            }
+        }
+
+        private void btnNotifications_Click(object? sender, EventArgs e)
+        {
+            var notifications = CarRentalService.GetNotifications();
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "🔔 Pickup & Return Notifications";
+                dialog.Size = new Size(780, 460);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.BackColor = Color.FromArgb(241, 245, 249);
+                dialog.MinimizeBox = false;
+                dialog.MaximizeBox = false;
+
+                DataGridView grid = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    ReadOnly = true,
+                    AllowUserToAddRows = false,
+                    AllowUserToDeleteRows = false,
+                    AllowUserToResizeRows = false,
+                    RowHeadersVisible = false,
+                    BackgroundColor = Color.White,
+                    BorderStyle = BorderStyle.None,
+                    SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                };
+                StyleGrid(grid);
+                int colStatus = grid.Columns.Add("Status", "Status");
+                int colTitle = grid.Columns.Add("Title", "Notification");
+                int colMessage = grid.Columns.Add("Message", "Details");
+                int colTime = grid.Columns.Add("Time", "Date / Time");
+                grid.Columns[colStatus].FillWeight = 12;
+                grid.Columns[colTitle].FillWeight = 28;
+                grid.Columns[colMessage].FillWeight = 44;
+                grid.Columns[colTime].FillWeight = 16;
+
+                foreach (var n in notifications)
+                {
+                    int rowIdx = grid.Rows.Add(
+                        n.IsRead ? "Read" : "NEW",
+                        n.Title,
+                        n.Message,
+                        n.CreatedAt.ToString("MMM dd, hh:mm tt"));
+
+                    if (!n.IsRead)
+                    {
+                        grid.Rows[rowIdx].DefaultCellStyle.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+                        grid.Rows[rowIdx].Cells["Status"].Style.ForeColor = Color.FromArgb(217, 119, 6);
+                    }
+                    else
+                    {
+                        grid.Rows[rowIdx].Cells["Status"].Style.ForeColor = Color.Gray;
+                    }
+                }
+
+                Panel bottomBar = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 10, 14, 10)
+                };
+
+                Button btnMarkRead = new Button
+                {
+                    Text = "✔ Mark All as Read",
+                    BackColor = Color.FromArgb(5, 150, 105),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(165, 36),
+                    Location = new Point(14, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnMarkRead.FlatAppearance.BorderSize = 0;
+                btnMarkRead.Click += (s, ev) =>
+                {
+                    CarRentalService.MarkAllNotificationsRead();
+                    foreach (DataGridViewRow row in grid.Rows)
+                    {
+                        row.Cells["Status"].Value = "Read";
+                        row.Cells["Status"].Style.ForeColor = Color.Gray;
+                        row.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
+                    }
+                    UpdateNotificationBadge();
+                };
+
+                Button btnClose = new Button
+                {
+                    Text = "Close",
+                    BackColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Color.FromArgb(51, 65, 85),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(100, 36),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Location = new Point(dialog.ClientSize.Width - 114, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnClose.FlatAppearance.BorderSize = 0;
+                btnClose.Click += (s, ev) => dialog.Close();
+
+                bottomBar.Controls.Add(btnMarkRead);
+                bottomBar.Controls.Add(btnClose);
+
+                dialog.Controls.Add(grid);
+                dialog.Controls.Add(bottomBar);
+                dialog.ShowDialog(this);
+            }
         }
 
         private void RefreshCategoryDropdowns()
@@ -939,27 +1067,71 @@ namespace FinalsCode
             {
                 decimal grandTotal = 0;
                 string details = "";
+                bool hasActiveToday = false;
+                bool hasFutureAvailable = false;
+                bool hasPendingReturn = false;
+
                 foreach (var r in rentals)
                 {
                     grandTotal += r.TotalCost;
-                    string tag = r.Status == "Reserved" ? "Reserved" : "Active";
+                    string tag;
+                    if (r.Status == "Active")
+                    {
+                        hasActiveToday = true;
+                        tag = "Active — Ready for Pickup Today";
+                    }
+                    else if (r.IsCarCurrentlyRented)
+                    {
+                        hasPendingReturn = true;
+                        tag = "Reserved — Currently Rented (Ready After Return)";
+                    }
+                    else
+                    {
+                        hasFutureAvailable = true;
+                        tag = "Reserved — Scheduled for " + r.RentDate.ToString("MMM dd, yyyy");
+                    }
+
                     details += "• #" + r.RentalId + " — " + r.CarName + " (" + r.RentDate.ToString("MMM dd") + " → " + r.ReturnDate.ToString("MMM dd") + ", " + tag + ") = ₱" + r.TotalCost.ToString("N2") + "\n";
                 }
 
                 string folderNote = reusedFolder ? "Stored in existing customer folder" : "Created new customer folder";
                 string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
 
+                string dialogTitle;
+                string notificationNote;
+                if (hasActiveToday && !hasPendingReturn && !hasFutureAvailable)
+                {
+                    dialogTitle = "Booking Confirmed — Ready for Pickup";
+                    notificationNote = "🔔 Notification: Your vehicle(s) are confirmed & READY FOR PICKUP today at " + pickupLocation + ".";
+                }
+                else if (hasPendingReturn && !hasActiveToday)
+                {
+                    dialogTitle = "Advance Reservation Confirmed (Pending Return)";
+                    notificationNote = "🔔 Notification: Your advance reservation is confirmed at " + pickupLocation + ".\nNote: The vehicle is currently rented by another customer — you will receive a 'Ready for Pickup' notification once it is returned.";
+                }
+                else if (!hasActiveToday && hasFutureAvailable)
+                {
+                    dialogTitle = "Reservation Confirmed (Scheduled Pickup)";
+                    notificationNote = "🔔 Notification: Your reservation is confirmed! Your vehicle will be ready for pickup on your scheduled pick-up date at " + pickupLocation + ".";
+                }
+                else
+                {
+                    dialogTitle = "Bookings Confirmed";
+                    notificationNote = "🔔 Notification: Your booking(s) are confirmed at " + pickupLocation + ". Vehicles starting today are ready for pickup; future/rented vehicles will be ready on their scheduled date once returned.";
+                }
+
                 lblResFeedback.ForeColor = Color.Green;
-                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & IDs stored in " + folderPath + "!";
+                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & notification recorded!";
 
                 MessageBox.Show(
                     rentals.Count + " Reservation(s) Saved!\n\n" +
+                    notificationNote + "\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
                     "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Location: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
-                    "Reservation Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    dialogTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearReservationForm();
                 LoadAllData();
@@ -1043,16 +1215,17 @@ namespace FinalsCode
                 string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
 
                 lblWalkFeedback.ForeColor = Color.Green;
-                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active! IDs stored in " + folderPath + ".";
+                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active & Ready for Pickup notification created!";
 
                 MessageBox.Show(
                     rentals.Count + " Walk-In Rental(s) Saved & Released!\n\n" +
+                    "🔔 Notification: Vehicle(s) are READY FOR PICKUP now at " + pickupLocation + ".\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
                     "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Branch: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
-                    "Walk-In Rental Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Walk-In Ready for Pickup", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearWalkInForm();
                 LoadAllData();
@@ -1176,13 +1349,19 @@ namespace FinalsCode
 
             int successCount = 0;
             string summary = "";
+            var pickupAlerts = new List<string>();
             foreach (int rentalId in activeIds)
             {
                 string msg;
-                if (CarRentalService.ReturnCar(rentalId, out msg))
+                string pickupAlert;
+                if (CarRentalService.ReturnCar(rentalId, out msg, out pickupAlert))
                 {
                     successCount++;
                     summary += "✔ " + msg + "\n";
+                    if (!string.IsNullOrWhiteSpace(pickupAlert))
+                    {
+                        pickupAlerts.Add("• " + pickupAlert);
+                    }
                 }
                 else
                 {
@@ -1192,6 +1371,17 @@ namespace FinalsCode
 
             MessageBox.Show(summary.TrimEnd(), "Return Processed (" + successCount + "/" + activeIds.Count + ")",
                 MessageBoxButtons.OK, successCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (pickupAlerts.Count > 0)
+            {
+                MessageBox.Show(
+                    "🔔 RESERVED CUSTOMER PICKUP NOTIFICATION\n\n" +
+                    "The following returned vehicle(s) now have a reserved customer ready for pickup:\n\n" +
+                    string.Join("\n\n", pickupAlerts),
+                    "Ready for Pickup — Notify Reserved Customer",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
 
             if (successCount > 0)
             {
