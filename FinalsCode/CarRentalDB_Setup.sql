@@ -52,6 +52,10 @@ BEGIN
 END
 GO
 
+IF COL_LENGTH('Cars', 'ExteriorPhoto') IS NULL ALTER TABLE Cars ADD ExteriorPhoto NVARCHAR(260) NULL;
+IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;
+GO
+
 -- 2. Create Rentals table if it does not exist
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Rentals')
 BEGIN

@@ -86,6 +86,7 @@ namespace FinalsCode
             dtpResPickupDate = new DateTimePicker();
             lblResPickupDate = new Label();
             cmbResCar = new ComboBox();
+            btnResViewPhotos = new Button();
             lblResCar = new Label();
             txtResAddress = new TextBox();
             lblResAddress = new Label();
@@ -138,6 +139,7 @@ namespace FinalsCode
             dtpWalkPickupDate = new DateTimePicker();
             lblWalkPickupDate = new Label();
             cmbWalkCar = new ComboBox();
+            btnWalkViewPhotos = new Button();
             lblWalkCar = new Label();
             txtWalkAddress = new TextBox();
             lblWalkAddress = new Label();
@@ -872,6 +874,7 @@ namespace FinalsCode
             resFormCard.Controls.Add(dtpResPickupDate);
             resFormCard.Controls.Add(lblResPickupDate);
             resFormCard.Controls.Add(cmbResCar);
+            resFormCard.Controls.Add(btnResViewPhotos);
             resFormCard.Controls.Add(lblResCar);
             resFormCard.Controls.Add(txtResAddress);
             resFormCard.Controls.Add(lblResAddress);
@@ -1165,9 +1168,25 @@ namespace FinalsCode
             cmbResCar.FormattingEnabled = true;
             cmbResCar.Location = new Point(18, 240);
             cmbResCar.Name = "cmbResCar";
-            cmbResCar.Size = new Size(478, 25);
+            cmbResCar.Size = new Size(346, 25);
             cmbResCar.TabIndex = 13;
             cmbResCar.SelectedIndexChanged += cmbResCar_SelectedIndexChanged;
+            // 
+            // btnResViewPhotos
+            // 
+            btnResViewPhotos.BackColor = Color.FromArgb(5, 150, 105);
+            btnResViewPhotos.Cursor = Cursors.Hand;
+            btnResViewPhotos.FlatAppearance.BorderSize = 0;
+            btnResViewPhotos.FlatStyle = FlatStyle.Flat;
+            btnResViewPhotos.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnResViewPhotos.ForeColor = Color.White;
+            btnResViewPhotos.Location = new Point(372, 239);
+            btnResViewPhotos.Name = "btnResViewPhotos";
+            btnResViewPhotos.Size = new Size(124, 26);
+            btnResViewPhotos.TabIndex = 35;
+            btnResViewPhotos.Text = "📷 View Photos";
+            btnResViewPhotos.UseVisualStyleBackColor = false;
+            btnResViewPhotos.Click += btnResViewPhotos_Click;
             // 
             // lblResCar
             // 
@@ -1527,6 +1546,7 @@ namespace FinalsCode
             walkFormCard.Controls.Add(dtpWalkPickupDate);
             walkFormCard.Controls.Add(lblWalkPickupDate);
             walkFormCard.Controls.Add(cmbWalkCar);
+            walkFormCard.Controls.Add(btnWalkViewPhotos);
             walkFormCard.Controls.Add(lblWalkCar);
             walkFormCard.Controls.Add(txtWalkAddress);
             walkFormCard.Controls.Add(lblWalkAddress);
@@ -1820,9 +1840,25 @@ namespace FinalsCode
             cmbWalkCar.FormattingEnabled = true;
             cmbWalkCar.Location = new Point(18, 240);
             cmbWalkCar.Name = "cmbWalkCar";
-            cmbWalkCar.Size = new Size(478, 25);
+            cmbWalkCar.Size = new Size(346, 25);
             cmbWalkCar.TabIndex = 13;
             cmbWalkCar.SelectedIndexChanged += cmbWalkCar_SelectedIndexChanged;
+            // 
+            // btnWalkViewPhotos
+            // 
+            btnWalkViewPhotos.BackColor = Color.FromArgb(5, 150, 105);
+            btnWalkViewPhotos.Cursor = Cursors.Hand;
+            btnWalkViewPhotos.FlatAppearance.BorderSize = 0;
+            btnWalkViewPhotos.FlatStyle = FlatStyle.Flat;
+            btnWalkViewPhotos.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnWalkViewPhotos.ForeColor = Color.White;
+            btnWalkViewPhotos.Location = new Point(372, 239);
+            btnWalkViewPhotos.Name = "btnWalkViewPhotos";
+            btnWalkViewPhotos.Size = new Size(124, 26);
+            btnWalkViewPhotos.TabIndex = 35;
+            btnWalkViewPhotos.Text = "📷 View Photos";
+            btnWalkViewPhotos.UseVisualStyleBackColor = false;
+            btnWalkViewPhotos.Click += btnWalkViewPhotos_Click;
             // 
             // lblWalkCar
             // 
@@ -2083,7 +2119,7 @@ namespace FinalsCode
             btnAddCar.FlatStyle = FlatStyle.Flat;
             btnAddCar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
             btnAddCar.ForeColor = Color.White;
-            btnAddCar.Location = new Point(16, 292);
+            btnAddCar.Location = new Point(16, 468);
             btnAddCar.Name = "btnAddCar";
             btnAddCar.Size = new Size(275, 42);
             btnAddCar.TabIndex = 7;
@@ -2642,6 +2678,7 @@ namespace FinalsCode
         private TextBox txtResAddress;
         private Label lblResCar;
         private ComboBox cmbResCar;
+        private Button btnResViewPhotos;
         private Label lblResPickupDate;
         private DateTimePicker dtpResPickupDate;
         private Label lblResReturnDate;
@@ -2691,6 +2728,7 @@ namespace FinalsCode
         private TextBox txtWalkAddress;
         private Label lblWalkCar;
         private ComboBox cmbWalkCar;
+        private Button btnWalkViewPhotos;
         private Label lblWalkPickupDate;
         private DateTimePicker dtpWalkPickupDate;
         private Label lblWalkReturnDate;

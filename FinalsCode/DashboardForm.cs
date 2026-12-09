@@ -18,10 +18,15 @@ namespace FinalsCode
         private string _walkLicenseSourcePath = "";
         private string _walkValidIdSourcePath = "";
         private List<CustomerProfile> _customerHistory = new List<CustomerProfile>();
+        private string _addExteriorPhoto = "";
+        private string _addInteriorPhoto = "";
+        private Label? _lblAddExteriorFile;
+        private Label? _lblAddInteriorFile;
 
         public DashboardForm()
         {
             InitializeComponent();
+            SetupAddCarPhotoPickers();
             _clockTimer = new System.Windows.Forms.Timer();
             this.Load += DashboardForm_Load;
         }
@@ -37,6 +42,7 @@ namespace FinalsCode
             InitializeReservationForm();
             InitializeWalkInForm();
             SetupGrids();
+            gridFleet.CellDoubleClick += gridFleet_CellDoubleClick;
             CarRentalService.EnsureDatabaseTables(out _);
             LoadAllData();
             UpdateClock();
@@ -659,6 +665,7 @@ namespace FinalsCode
                     "₱" + c.DailyRate.ToString("F2"),
                     c.Status
                 );
+                gridFleet.Rows[idx].Tag = c;
 
                 if (c.Status == "Available")
                 {
@@ -1064,6 +1071,39 @@ namespace FinalsCode
         private void cmbResCar_SelectedIndexChanged(object sender, EventArgs e)
         {
             RecalculateReservationCost();
+        }
+
+        private void btnResViewPhotos_Click(object sender, EventArgs e)
+        {
+            ShowSelectedCarPhotos(cmbResCar);
+        }
+
+        private void btnWalkViewPhotos_Click(object sender, EventArgs e)
+        {
+            ShowSelectedCarPhotos(cmbWalkCar);
+        }
+
+        private void gridFleet_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            if (gridFleet.Rows[e.RowIndex].Tag is Car car)
+            {
+                using CarPhotosForm viewer = new CarPhotosForm(car);
+                viewer.ShowDialog(this);
+            }
+        }
+
+        private void ShowSelectedCarPhotos(ComboBox carCombo)
+        {
+            if (carCombo.SelectedItem is not Car car)
+            {
+                MessageBox.Show("Select a vehicle first, then open its photos.",
+                    "No Vehicle Selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using CarPhotosForm viewer = new CarPhotosForm(car);
+            viewer.ShowDialog(this);
         }
 
         private void dtpResPickupDate_ValueChanged(object sender, EventArgs e)
@@ -1549,6 +1589,103 @@ namespace FinalsCode
             }
         }
 
+        private void SetupAddCarPhotoPickers()
+        {
+            btnAddCar.Location = new Point(16, 468);
+
+            Label lblExterior = CreateAddPhotoLabel("Exterior Photo", 282);
+            Button btnExterior = CreateAddPhotoButton("Select Exterior", 300);
+            _lblAddExteriorFile = CreateAddPhotoFileLabel(332);
+            btnExterior.Click += (s, e) => PickAddCarPhoto(true);
+
+            Label lblInterior = CreateAddPhotoLabel("Interior Photo", 356);
+            Button btnInterior = CreateAddPhotoButton("Select Interior", 374);
+            _lblAddInteriorFile = CreateAddPhotoFileLabel(406);
+            btnInterior.Click += (s, e) => PickAddCarPhoto(false);
+
+            addCarBox.Controls.Add(lblExterior);
+            addCarBox.Controls.Add(btnExterior);
+            addCarBox.Controls.Add(_lblAddExteriorFile);
+            addCarBox.Controls.Add(lblInterior);
+            addCarBox.Controls.Add(btnInterior);
+            addCarBox.Controls.Add(_lblAddInteriorFile);
+        }
+
+        private static Label CreateAddPhotoLabel(string text, int y)
+        {
+            return new Label
+            {
+                AutoSize = true,
+                Text = text,
+                Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Location = new Point(16, y)
+            };
+        }
+
+        private static Button CreateAddPhotoButton(string text, int y)
+        {
+            Button button = new Button
+            {
+                Text = text,
+                Location = new Point(16, y),
+                Size = new Size(275, 28),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = Color.FromArgb(30, 41, 59),
+                Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            return button;
+        }
+
+        private static Label CreateAddPhotoFileLabel(int y)
+        {
+            return new Label
+            {
+                Text = "No photo selected",
+                Font = new Font("Segoe UI", 8F),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                Location = new Point(16, y),
+                Size = new Size(275, 18),
+                AutoEllipsis = true
+            };
+        }
+
+        private void PickAddCarPhoto(bool exterior)
+        {
+            using CarPhotoPickerForm picker = new CarPhotoPickerForm(exterior ? "Select Exterior Photo" : "Select Interior Photo");
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+
+            if (exterior)
+            {
+                _addExteriorPhoto = picker.SelectedFileName;
+                SetAddPhotoLabel(_lblAddExteriorFile, _addExteriorPhoto);
+            }
+            else
+            {
+                _addInteriorPhoto = picker.SelectedFileName;
+                SetAddPhotoLabel(_lblAddInteriorFile, _addInteriorPhoto);
+            }
+        }
+
+        private static void SetAddPhotoLabel(Label? label, string fileName)
+        {
+            if (label == null) return;
+            bool chosen = !string.IsNullOrWhiteSpace(fileName);
+            label.Text = chosen ? fileName : "No photo selected";
+            label.ForeColor = chosen ? Color.FromArgb(5, 150, 105) : Color.FromArgb(100, 116, 139);
+        }
+
+        private void ClearAddCarPhotos()
+        {
+            _addExteriorPhoto = "";
+            _addInteriorPhoto = "";
+            SetAddPhotoLabel(_lblAddExteriorFile, "");
+            SetAddPhotoLabel(_lblAddInteriorFile, "");
+        }
+
         private void btnAddCar_Click(object sender, EventArgs e)
         {
             string brand = txtAddBrand.Text.Trim();
@@ -1570,10 +1707,11 @@ namespace FinalsCode
             decimal rate = numAddRate.Value;
 
             string err;
-            if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err))
+            if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err, _addExteriorPhoto, _addInteriorPhoto))
             {
                 MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully Added!",
                     "Saved to Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ClearAddCarPhotos();
 
                 txtAddBrand.Clear();
                 txtAddModel.Clear();

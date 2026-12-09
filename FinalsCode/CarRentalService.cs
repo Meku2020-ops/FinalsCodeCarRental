@@ -15,6 +15,8 @@ namespace FinalsCode
         public int Seaters { get; set; } = 5;
         public decimal DailyRate { get; set; }
         public string Status { get; set; } = "Available";
+        public string ExteriorPhoto { get; set; } = "";
+        public string InteriorPhoto { get; set; } = "";
 
         public string DisplayName => Brand + " " + Model + " (" + Category + ", " + Seaters + "-Seater) - ₱" + DailyRate.ToString("F2") + "/day [" + Status + "]";
     }
@@ -171,7 +173,9 @@ IF COL_LENGTH('Cars', 'Seaters') IS NULL
 BEGIN
     ALTER TABLE Cars ADD Seaters INT NOT NULL DEFAULT 5;
     EXEC(N'UPDATE Cars SET Seaters = 4 WHERE PlateNumber = ''MST-4040'';');
-END;";
+END;
+IF COL_LENGTH('Cars', 'ExteriorPhoto') IS NULL ALTER TABLE Cars ADD ExteriorPhoto NVARCHAR(260) NULL;
+IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;";
 
                     string createRentalsSql = @"
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Rentals')
@@ -260,18 +264,18 @@ END;";
 
         public static List<Car> GetCars()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY CarId ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY CarId ASC");
         }
 
         public static List<Car> GetAvailableCars()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
         }
 
         
         public static List<Car> GetAllCarsForBooking()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY Brand ASC");
         }
 
         
@@ -289,7 +293,7 @@ END;";
                 {
                     con.Open();
                     string sql = @"
-SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status
+SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status, c.ExteriorPhoto, c.InteriorPhoto
 FROM Cars c
 WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
   AND NOT EXISTS (
@@ -311,17 +315,7 @@ ORDER BY c.Brand ASC";
                         {
                             while (reader.Read())
                             {
-                                list.Add(new Car
-                                {
-                                    Id = Convert.ToInt32(reader["CarId"]),
-                                    Brand = reader["Brand"].ToString()!,
-                                    Model = reader["Model"].ToString()!,
-                                    Category = reader["Category"].ToString()!,
-                                    PlateNumber = reader["PlateNumber"].ToString()!,
-                                    Seaters = Convert.ToInt32(reader["Seaters"]),
-                                    DailyRate = Convert.ToDecimal(reader["DailyRate"]),
-                                    Status = reader["Status"].ToString()!
-                                });
+                                list.Add(MapCar(reader));
                             }
                         }
                     }
@@ -387,6 +381,38 @@ WHERE CarId = @CarId
             }
         }
 
+        private const string CarColumns = "CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status, ExteriorPhoto, InteriorPhoto";
+
+        private static Car MapCar(SqlDataReader reader)
+        {
+            return new Car
+            {
+                Id = Convert.ToInt32(reader["CarId"]),
+                Brand = reader["Brand"].ToString()!,
+                Model = reader["Model"].ToString()!,
+                Category = reader["Category"].ToString()!,
+                PlateNumber = reader["PlateNumber"].ToString()!,
+                Seaters = Convert.ToInt32(reader["Seaters"]),
+                DailyRate = Convert.ToDecimal(reader["DailyRate"]),
+                Status = reader["Status"].ToString()!,
+                ExteriorPhoto = ReadOptionalString(reader, "ExteriorPhoto"),
+                InteriorPhoto = ReadOptionalString(reader, "InteriorPhoto")
+            };
+        }
+
+        private static string ReadOptionalString(SqlDataReader reader, string column)
+        {
+            try
+            {
+                int ordinal = reader.GetOrdinal(column);
+                return reader.IsDBNull(ordinal) ? "" : reader.GetString(ordinal);
+            }
+            catch (IndexOutOfRangeException)
+            {
+                return "";
+            }
+        }
+
         private static List<Car> ReadCars(string query)
         {
             var list = new List<Car>();
@@ -399,16 +425,7 @@ WHERE CarId = @CarId
                     {
                         while (reader.Read())
                         {
-                            Car car = new Car();
-                            car.Id = Convert.ToInt32(reader["CarId"]);
-                            car.Brand = reader["Brand"].ToString()!;
-                            car.Model = reader["Model"].ToString()!;
-                            car.Category = reader["Category"].ToString()!;
-                            car.PlateNumber = reader["PlateNumber"].ToString()!;
-                            car.Seaters = Convert.ToInt32(reader["Seaters"]);
-                            car.DailyRate = Convert.ToDecimal(reader["DailyRate"]);
-                            car.Status = reader["Status"].ToString()!;
-                            list.Add(car);
+                            list.Add(MapCar(reader));
                         }
                     }
                 }
@@ -721,7 +738,7 @@ ORDER BY r.RentalId DESC";
             return AddCar(brand, model, category, plate, 5, rate, out error);
         }
 
-        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error)
+        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error, string exteriorPhoto = "", string interiorPhoto = "")
         {
             error = "";
             if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(model))
@@ -749,7 +766,7 @@ ORDER BY r.RentalId DESC";
             {
                 using (SqlConnection con = OpenConnection())
                 {
-                    string query = "INSERT INTO Cars (Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status) VALUES (@Brand, @Model, @Category, @Plate, @Seaters, @Rate, 'Available')";
+                    string query = "INSERT INTO Cars (Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status, ExteriorPhoto, InteriorPhoto) VALUES (@Brand, @Model, @Category, @Plate, @Seaters, @Rate, 'Available', @ExteriorPhoto, @InteriorPhoto)";
 
                     using (SqlCommand cmd = new SqlCommand(query, con))
                     {
@@ -759,6 +776,8 @@ ORDER BY r.RentalId DESC";
                         cmd.Parameters.AddWithValue("@Plate", plate.Trim().ToUpper());
                         cmd.Parameters.AddWithValue("@Seaters", seaters);
                         cmd.Parameters.AddWithValue("@Rate", rate);
+                        cmd.Parameters.AddWithValue("@ExteriorPhoto", string.IsNullOrWhiteSpace(exteriorPhoto) ? DBNull.Value : Path.GetFileName(exteriorPhoto.Trim()));
+                        cmd.Parameters.AddWithValue("@InteriorPhoto", string.IsNullOrWhiteSpace(interiorPhoto) ? DBNull.Value : Path.GetFileName(interiorPhoto.Trim()));
                         cmd.ExecuteNonQuery();
                     }
 
