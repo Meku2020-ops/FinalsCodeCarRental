@@ -40,6 +40,10 @@ namespace FinalsCode
         public string SpecialRequest { get; set; } = "";
         public string DriverLicensePath { get; set; } = "";
         public string ValidIdPath { get; set; } = "";
+        public decimal PenaltyPerHour { get; set; } = 100.00m;
+        public int OverdueHours { get; set; }
+        public decimal PenaltyAmount { get; set; }
+        public decimal GrandTotal => TotalCost + PenaltyAmount;
         public string Status { get; set; } = "Active";
         public bool IsCarCurrentlyRented { get; set; }
     }
@@ -198,6 +202,9 @@ BEGIN
         SpecialRequest NVARCHAR(300) NULL,
         DriverLicensePath NVARCHAR(300) NULL,
         ValidIdPath NVARCHAR(300) NULL,
+        PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00,
+        OverdueHours INT NOT NULL DEFAULT 0,
+        PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -211,7 +218,10 @@ IF COL_LENGTH('Rentals', 'PickupLocation') IS NULL ALTER TABLE Rentals ADD Picku
 IF COL_LENGTH('Rentals', 'PaymentMethod') IS NULL ALTER TABLE Rentals ADD PaymentMethod NVARCHAR(50) NULL;
 IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
 IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
-IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;";
+IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
+IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
+IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
+IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;";
 
                     using (SqlCommand cmd = new SqlCommand(createCarsSql, con))
                     {
@@ -298,7 +308,7 @@ WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
   AND NOT EXISTS (
       SELECT 1 FROM Rentals r
       WHERE r.CarId = c.CarId
-        AND r.Status IN ('Active', 'Reserved')
+        AND r.Status IN ('Active', 'Overdue', 'Reserved')
         AND r.RentDate < @ReturnDate
         AND r.ReturnDate > @PickupDate
   )
@@ -339,7 +349,7 @@ ORDER BY c.Brand ASC";
             string sql = @"
 SELECT COUNT(*) FROM Rentals
 WHERE CarId = @CarId
-  AND Status IN ('Active', 'Reserved')
+  AND Status IN ('Active', 'Overdue', 'Reserved')
   AND RentalId <> @ExcludeId
   AND RentDate < @ReturnDate
   AND ReturnDate > @PickupDate";
@@ -637,8 +647,149 @@ ORDER BY RentalId DESC";
             return list;
         }
 
+        public static int ComputeOverdueHours(DateTime returnDate, DateTime currentTime)
+        {
+            if (currentTime <= returnDate) return 0;
+            return (int)Math.Ceiling((currentTime - returnDate).TotalHours);
+        }
+
+        // Automatically marks unreturned rentals past their ReturnDate as 'Overdue' and updates hourly penalties
+        public static void SyncOverdueRentals()
+        {
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    var overdueList = new List<(int RentalId, DateTime ReturnDate, decimal Rate)>();
+                    string selectSql = @"
+SELECT RentalId, ReturnDate, ISNULL(PenaltyPerHour, 100.00) AS PenaltyPerHour
+FROM Rentals
+WHERE Status IN ('Active', 'Overdue')
+  AND ReturnDate < @Now";
+
+                    DateTime now = DateTime.Now;
+                    using (SqlCommand cmd = new SqlCommand(selectSql, con))
+                    {
+                        cmd.Parameters.AddWithValue("@Now", now);
+                        using (SqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                overdueList.Add((
+                                    Convert.ToInt32(reader["RentalId"]),
+                                    Convert.ToDateTime(reader["ReturnDate"]),
+                                    Convert.ToDecimal(reader["PenaltyPerHour"])
+                                ));
+                            }
+                        }
+                    }
+
+                    foreach (var item in overdueList)
+                    {
+                        int hours = ComputeOverdueHours(item.ReturnDate, now);
+                        decimal penalty = hours * item.Rate;
+                        using (SqlCommand upd = new SqlCommand(@"
+UPDATE Rentals
+SET Status = 'Overdue',
+    OverdueHours = @Hours,
+    PenaltyAmount = @Penalty
+WHERE RentalId = @Id", con))
+                        {
+                            upd.Parameters.AddWithValue("@Hours", hours);
+                            upd.Parameters.AddWithValue("@Penalty", penalty);
+                            upd.Parameters.AddWithValue("@Id", item.RentalId);
+                            upd.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        // Allows staff to set or increase the hourly penalty rate for an unreturned (Active / Overdue) rental
+        public static bool UpdateRentalPenaltyRate(int rentalId, decimal hourlyRate, out string message)
+        {
+            if (hourlyRate < 0)
+            {
+                message = "Penalty rate per hour cannot be negative.";
+                return false;
+            }
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string status = "";
+                    DateTime returnDate = DateTime.Now;
+
+                    using (SqlCommand getCmd = new SqlCommand(
+                        "SELECT Status, ReturnDate FROM Rentals WHERE RentalId = @Id", con))
+                    {
+                        getCmd.Parameters.AddWithValue("@Id", rentalId);
+                        using (SqlDataReader reader = getCmd.ExecuteReader())
+                        {
+                            if (!reader.Read())
+                            {
+                                message = "Rental #" + rentalId + " not found.";
+                                return false;
+                            }
+                            status = reader["Status"].ToString()!;
+                            returnDate = Convert.ToDateTime(reader["ReturnDate"]);
+                        }
+                    }
+
+                    if (status != "Active" && status != "Overdue")
+                    {
+                        message = "Penalty rate can only be updated on unreturned (Active or Overdue) rentals. Rental #" + rentalId + " is " + status + ".";
+                        return false;
+                    }
+
+                    DateTime now = DateTime.Now;
+                    int hours = ComputeOverdueHours(returnDate, now);
+                    string newStatus = hours > 0 ? "Overdue" : "Active";
+                    decimal penaltyAmount = hours * hourlyRate;
+
+                    using (SqlCommand updCmd = new SqlCommand(@"
+UPDATE Rentals
+SET Status = @Status,
+    PenaltyPerHour = @Rate,
+    OverdueHours = @Hours,
+    PenaltyAmount = @Penalty
+WHERE RentalId = @Id", con))
+                    {
+                        updCmd.Parameters.AddWithValue("@Status", newStatus);
+                        updCmd.Parameters.AddWithValue("@Rate", hourlyRate);
+                        updCmd.Parameters.AddWithValue("@Hours", hours);
+                        updCmd.Parameters.AddWithValue("@Penalty", penaltyAmount);
+                        updCmd.Parameters.AddWithValue("@Id", rentalId);
+                        updCmd.ExecuteNonQuery();
+                    }
+
+                    if (hours > 0)
+                    {
+                        message = "Rental #" + rentalId + " marked OVERDUE (" + hours + " hr/s @ ₱" + hourlyRate.ToString("N2") +
+                                  "/hr = ₱" + penaltyAmount.ToString("N2") + " penalty).";
+                    }
+                    else
+                    {
+                        message = "Rental #" + rentalId + " hourly penalty rate updated to ₱" + hourlyRate.ToString("N2") +
+                                  "/hr (not overdue yet).";
+                    }
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                message = ex.Message;
+                return false;
+            }
+        }
+
         public static List<Rental> GetRentals()
         {
+            SyncOverdueRentals();
             var list = new List<Rental>();
             try
             {
@@ -657,6 +808,9 @@ SELECT r.RentalId, r.CustomerName, r.CustomerPhone,
        ISNULL(r.SpecialRequest, '') AS SpecialRequest,
        ISNULL(r.DriverLicensePath, '') AS DriverLicensePath,
        ISNULL(r.ValidIdPath, '') AS ValidIdPath,
+       ISNULL(r.PenaltyPerHour, 100.00) AS PenaltyPerHour,
+       ISNULL(r.OverdueHours, 0) AS OverdueHours,
+       ISNULL(r.PenaltyAmount, 0.00) AS PenaltyAmount,
        r.Status
 FROM Rentals r
 INNER JOIN Cars c ON r.CarId = c.CarId
@@ -685,6 +839,9 @@ ORDER BY r.RentalId DESC";
                             rental.SpecialRequest = reader["SpecialRequest"].ToString()!;
                             rental.DriverLicensePath = reader["DriverLicensePath"].ToString()!;
                             rental.ValidIdPath = reader["ValidIdPath"].ToString()!;
+                            rental.PenaltyPerHour = Convert.ToDecimal(reader["PenaltyPerHour"]);
+                            rental.OverdueHours = Convert.ToInt32(reader["OverdueHours"]);
+                            rental.PenaltyAmount = Convert.ToDecimal(reader["PenaltyAmount"]);
                             rental.Status = reader["Status"].ToString()!;
                             list.Add(rental);
                         }
@@ -720,7 +877,7 @@ ORDER BY r.RentalId DESC";
                         stats.RentedCars = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
-                    using (SqlCommand cmd = new SqlCommand("SELECT ISNULL(SUM(TotalCost), 0) FROM Rentals", con))
+                    using (SqlCommand cmd = new SqlCommand("SELECT ISNULL(SUM(TotalCost + ISNULL(PenaltyAmount, 0)), 0) FROM Rentals", con))
                     {
                         stats.TotalRevenue = Convert.ToDecimal(cmd.ExecuteScalar());
                     }
@@ -732,17 +889,17 @@ ORDER BY r.RentalId DESC";
             return stats;
         }
 
-        public static bool AddCar(string brand, string model, string category, string plate, decimal rate, out string error)
-        {
-            return AddCar(brand, model, category, plate, 5, rate, out error);
-        }
-
-        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error, string exteriorPhoto = "", string interiorPhoto = "")
+        private static bool ValidateCarFields(string brand, string model, string category, string plate, int seaters, decimal rate, out string error)
         {
             error = "";
             if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(model))
             {
                 error = "Brand and Model are required.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(category))
+            {
+                error = "Category is required.";
                 return false;
             }
             if (string.IsNullOrWhiteSpace(plate))
@@ -758,6 +915,20 @@ ORDER BY r.RentalId DESC";
             if (rate <= 0)
             {
                 error = "Daily rate must be greater than 0.";
+                return false;
+            }
+            return true;
+        }
+
+        public static bool AddCar(string brand, string model, string category, string plate, decimal rate, out string error)
+        {
+            return AddCar(brand, model, category, plate, 5, rate, out error);
+        }
+
+        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error, string exteriorPhoto = "", string interiorPhoto = "")
+        {
+            if (!ValidateCarFields(brand, model, category, plate, seaters, rate, out error))
+            {
                 return false;
             }
 
@@ -778,6 +949,68 @@ ORDER BY r.RentalId DESC";
                         cmd.Parameters.AddWithValue("@ExteriorPhoto", string.IsNullOrWhiteSpace(exteriorPhoto) ? DBNull.Value : Path.GetFileName(exteriorPhoto.Trim()));
                         cmd.Parameters.AddWithValue("@InteriorPhoto", string.IsNullOrWhiteSpace(interiorPhoto) ? DBNull.Value : Path.GetFileName(interiorPhoto.Trim()));
                         cmd.ExecuteNonQuery();
+                    }
+
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        // Updates an existing vehicle's inventory information in Cars table
+        public static bool UpdateCar(int carId, string brand, string model, string category, string plate, int seaters, decimal rate, string status, out string error, string exteriorPhoto = "", string interiorPhoto = "")
+        {
+            if (carId <= 0)
+            {
+                error = "Invalid vehicle ID.";
+                return false;
+            }
+            if (!ValidateCarFields(brand, model, category, plate, seaters, rate, out error))
+            {
+                return false;
+            }
+
+            string cleanStatus = string.IsNullOrWhiteSpace(status) ? "Available" : status.Trim();
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string query = @"
+UPDATE Cars
+SET Brand = @Brand,
+    Model = @Model,
+    Category = @Category,
+    PlateNumber = @Plate,
+    Seaters = @Seaters,
+    DailyRate = @Rate,
+    Status = @Status,
+    ExteriorPhoto = @ExteriorPhoto,
+    InteriorPhoto = @InteriorPhoto
+WHERE CarId = @CarId";
+
+                    using (SqlCommand cmd = new SqlCommand(query, con))
+                    {
+                        cmd.Parameters.AddWithValue("@CarId", carId);
+                        cmd.Parameters.AddWithValue("@Brand", brand.Trim());
+                        cmd.Parameters.AddWithValue("@Model", model.Trim());
+                        cmd.Parameters.AddWithValue("@Category", category.Trim());
+                        cmd.Parameters.AddWithValue("@Plate", plate.Trim().ToUpper());
+                        cmd.Parameters.AddWithValue("@Seaters", seaters);
+                        cmd.Parameters.AddWithValue("@Rate", rate);
+                        cmd.Parameters.AddWithValue("@Status", cleanStatus);
+                        cmd.Parameters.AddWithValue("@ExteriorPhoto", string.IsNullOrWhiteSpace(exteriorPhoto) ? DBNull.Value : Path.GetFileName(exteriorPhoto.Trim()));
+                        cmd.Parameters.AddWithValue("@InteriorPhoto", string.IsNullOrWhiteSpace(interiorPhoto) ? DBNull.Value : Path.GetFileName(interiorPhoto.Trim()));
+                        int rows = cmd.ExecuteNonQuery();
+                        if (rows == 0)
+                        {
+                            error = "Vehicle #" + carId + " was not found.";
+                            return false;
+                        }
                     }
 
                     return true;
@@ -849,7 +1082,8 @@ ORDER BY r.RentalId DESC";
             out List<Rental> rentals,
             out string error,
             string driverLicensePath = "",
-            string validIdPath = "")
+            string validIdPath = "",
+            decimal penaltyPerHour = 100.00m)
         {
             rentals = new List<Rental>();
             error = "";
@@ -925,8 +1159,8 @@ ORDER BY r.RentalId DESC";
                         string reservationStatus = (rentDate == DateTime.Today) ? "Active" : "Reserved";
 
                         string insertSql = @"
-INSERT INTO Rentals (CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress, CarId, RentDate, ReturnDate, TotalDays, TotalCost, PickupLocation, PaymentMethod, SpecialRequest, DriverLicensePath, ValidIdPath, Status)
-VALUES (@Name, @Phone, @Email, @IdType, @Address, @CarId, @RentDate, @ReturnDate, @Days, @Cost, @PickupLocation, @PaymentMethod, @SpecialRequest, @DriverLicensePath, @ValidIdPath, @Status);
+INSERT INTO Rentals (CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress, CarId, RentDate, ReturnDate, TotalDays, TotalCost, PickupLocation, PaymentMethod, SpecialRequest, DriverLicensePath, ValidIdPath, PenaltyPerHour, Status)
+VALUES (@Name, @Phone, @Email, @IdType, @Address, @CarId, @RentDate, @ReturnDate, @Days, @Cost, @PickupLocation, @PaymentMethod, @SpecialRequest, @DriverLicensePath, @ValidIdPath, @PenaltyPerHour, @Status);
 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
                         int newRentalId;
@@ -947,6 +1181,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                             insertCmd.Parameters.AddWithValue("@SpecialRequest", specialRequest.Trim());
                             insertCmd.Parameters.AddWithValue("@DriverLicensePath", driverLicensePath.Trim());
                             insertCmd.Parameters.AddWithValue("@ValidIdPath", validIdPath.Trim());
+                            insertCmd.Parameters.AddWithValue("@PenaltyPerHour", penaltyPerHour);
                             insertCmd.Parameters.AddWithValue("@Status", reservationStatus);
                             newRentalId = Convert.ToInt32(insertCmd.ExecuteScalar());
                         }
@@ -979,6 +1214,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                         rental.SpecialRequest = specialRequest.Trim();
                         rental.DriverLicensePath = driverLicensePath.Trim();
                         rental.ValidIdPath = validIdPath.Trim();
+                        rental.PenaltyPerHour = penaltyPerHour;
                         rental.Status = reservationStatus;
                         rental.IsCarCurrentlyRented = (carCurrentStatus == "Rented");
                         rentals.Add(rental);
@@ -1021,7 +1257,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
             return ReturnCar(rentalId, out message, out _);
         }
 
-        public static bool ReturnCar(int rentalId, out string message, out string pickupNotificationMessage)
+        public static bool ReturnCar(int rentalId, out string message, out string pickupNotificationMessage, decimal? overrideHourlyPenalty = null)
         {
             pickupNotificationMessage = "";
             try
@@ -1032,9 +1268,12 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                     int carId = 0;
                     string status = "";
                     string carName = "";
+                    DateTime returnDate = DateTime.Today;
+                    decimal baseCost = 0;
+                    decimal storedHourlyPenalty = 100.00m;
 
                     using (SqlCommand checkCmd = new SqlCommand(@"
-SELECT r.CarId, r.Status, c.Brand + ' ' + c.Model AS CarName
+SELECT r.CarId, r.Status, r.ReturnDate, r.TotalCost, ISNULL(r.PenaltyPerHour, 100.00) AS PenaltyPerHour, c.Brand + ' ' + c.Model AS CarName
 FROM Rentals r
 INNER JOIN Cars c ON r.CarId = c.CarId
 WHERE r.RentalId = @RentalId", con))
@@ -1049,6 +1288,9 @@ WHERE r.RentalId = @RentalId", con))
                             }
                             carId = Convert.ToInt32(reader["CarId"]);
                             status = reader["Status"].ToString()!;
+                            returnDate = Convert.ToDateTime(reader["ReturnDate"]);
+                            baseCost = Convert.ToDecimal(reader["TotalCost"]);
+                            storedHourlyPenalty = Convert.ToDecimal(reader["PenaltyPerHour"]);
                             carName = reader["CarName"].ToString()!;
                         }
                     }
@@ -1059,19 +1301,37 @@ WHERE r.RentalId = @RentalId", con))
                         return false;
                     }
 
-                    if (status != "Active")
+                    if (status != "Active" && status != "Overdue")
                     {
-                        message = "Only Active rentals can be checked in. Current status: " + status +
+                        message = "Only Active or Overdue rentals can be checked in. Current status: " + status +
                                   "\n\nTo give a returned car to the next Reserved client, use 'Assign to Next Reserved'.";
                         return false;
                     }
 
-                    // Mark this rental as returned
-                    using (SqlCommand updateRentCmd = new SqlCommand("UPDATE Rentals SET Status = 'Returned' WHERE RentalId = @RentalId", con))
+                    decimal effectiveHourlyRate = overrideHourlyPenalty ?? storedHourlyPenalty;
+                    int overdueHours = ComputeOverdueHours(returnDate, DateTime.Now);
+                    decimal penaltyAmount = overdueHours * effectiveHourlyRate;
+
+                    // Mark this rental as returned and record any hourly overdue penalty
+                    using (SqlCommand updateRentCmd = new SqlCommand(@"
+UPDATE Rentals
+SET Status = 'Returned',
+    PenaltyPerHour = @Rate,
+    OverdueHours = @Hours,
+    PenaltyAmount = @Penalty
+WHERE RentalId = @RentalId", con))
                     {
+                        updateRentCmd.Parameters.AddWithValue("@Rate", effectiveHourlyRate);
+                        updateRentCmd.Parameters.AddWithValue("@Hours", overdueHours);
+                        updateRentCmd.Parameters.AddWithValue("@Penalty", penaltyAmount);
                         updateRentCmd.Parameters.AddWithValue("@RentalId", rentalId);
                         updateRentCmd.ExecuteNonQuery();
                     }
+
+                    string penaltySummary = overdueHours > 0
+                        ? " [Overdue Penalty: " + overdueHours + " hr/s @ ₱" + effectiveHourlyRate.ToString("N2") +
+                          "/hr = ₱" + penaltyAmount.ToString("N2") + " | Final Total: ₱" + (baseCost + penaltyAmount).ToString("N2") + "]"
+                        : "";
 
                     // Find the next Reserved customer waiting for this car (today or future)
                     int nextReservedId = 0;
@@ -1122,7 +1382,7 @@ ORDER BY RentDate ASC, RentalId ASC", con))
                             nextCustomerName + " (" + nextCustomerPhone + ") — Reservation #" + nextReservedId + " at " + nextPickupLocation + "!";
                         CreateNotification(con, null, nextReservedId, notifTitle, pickupNotificationMessage, "ReturnReadyForReserved");
 
-                        message = "Rental #" + rentalId + " returned. Next reservation #" + nextReservedId + " (" + nextCustomerName + ") is now READY FOR PICKUP and automatically activated!";
+                        message = "Rental #" + rentalId + " returned." + penaltySummary + " Next reservation #" + nextReservedId + " (" + nextCustomerName + ") is now READY FOR PICKUP and automatically activated!";
                     }
                     else
                     {
@@ -1141,12 +1401,12 @@ ORDER BY RentDate ASC, RentalId ASC", con))
                                 " (Pick-up: " + nextPickupDate.ToString("MMM dd, yyyy") + " at " + nextPickupLocation + ").";
                             CreateNotification(con, null, nextReservedId, notifTitle, pickupNotificationMessage, "ReturnReadyForReserved");
 
-                            message = "Rental #" + rentalId + " returned. Vehicle is now Available and ready for reserved customer " +
+                            message = "Rental #" + rentalId + " returned." + penaltySummary + " Vehicle is now Available and ready for reserved customer " +
                                 nextCustomerName + " (Reservation #" + nextReservedId + " on " + nextPickupDate.ToString("MMM dd, yyyy") + ").";
                         }
                         else
                         {
-                            message = "Rental #" + rentalId + " returned successfully! Vehicle is now Available.";
+                            message = "Rental #" + rentalId + " returned successfully!" + penaltySummary + " Vehicle is now Available.";
                         }
                     }
 
@@ -1297,10 +1557,10 @@ ORDER BY IsRead ASC, NotificationId DESC";
                         return false;
                     }
 
-                    // Check if the car is currently free (no Active rental on it)
+                    // Check if the car is currently free (no Active or Overdue rental on it)
                     bool carBusy = false;
                     using (SqlCommand checkCmd = new SqlCommand(
-                        "SELECT COUNT(*) FROM Rentals WHERE CarId = @CarId AND Status = 'Active'", con))
+                        "SELECT COUNT(*) FROM Rentals WHERE CarId = @CarId AND Status IN ('Active', 'Overdue')", con))
                     {
                         checkCmd.Parameters.AddWithValue("@CarId", carId);
                         carBusy = Convert.ToInt32(checkCmd.ExecuteScalar()) > 0;
@@ -1373,8 +1633,8 @@ WHERE r.RentalId = @RentalId", con))
 
                     if (status != "Returned")
                     {
-                        if (status == "Active")
-                            message = "This rental is still Active. Process the return / check-in first so the car becomes Available.";
+                        if (status == "Active" || status == "Overdue")
+                            message = "This rental is still " + status + ". Process the return / check-in first so the car becomes Available.";
                         else if (status == "Reserved")
                             message = "This row is already a Reserved booking. Use this button after selecting a Returned rental, or activate this reservation directly.";
                         else
@@ -1384,7 +1644,7 @@ WHERE r.RentalId = @RentalId", con))
 
                     bool carBusy = false;
                     using (SqlCommand checkCmd = new SqlCommand(
-                        "SELECT COUNT(*) FROM Rentals WHERE CarId = @CarId AND Status = 'Active'", con))
+                        "SELECT COUNT(*) FROM Rentals WHERE CarId = @CarId AND Status IN ('Active', 'Overdue')", con))
                     {
                         checkCmd.Parameters.AddWithValue("@CarId", carId);
                         carBusy = Convert.ToInt32(checkCmd.ExecuteScalar()) > 0;
@@ -1392,7 +1652,7 @@ WHERE r.RentalId = @RentalId", con))
 
                     if (carBusy)
                     {
-                        message = "'" + carName + "' still has an Active rental. Process that return first.";
+                        message = "'" + carName + "' still has an unreturned rental. Process that return first.";
                         return false;
                     }
 

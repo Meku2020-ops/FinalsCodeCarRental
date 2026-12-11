@@ -76,6 +76,9 @@ BEGIN
         SpecialRequest NVARCHAR(300) NULL,
         DriverLicensePath NVARCHAR(300) NULL,
         ValidIdPath NVARCHAR(300) NULL,
+        PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00,
+        OverdueHours INT NOT NULL DEFAULT 0,
+        PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -92,6 +95,9 @@ BEGIN
     IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
     IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
     IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
+    IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
+    IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;
     PRINT 'Rentals table verified.';
 END
 GO

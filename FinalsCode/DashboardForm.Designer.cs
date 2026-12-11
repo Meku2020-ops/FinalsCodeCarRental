@@ -180,6 +180,9 @@ namespace FinalsCode
             btnReturnCar = new Button();
             lblRentalsNotice = new Label();
             rentalsHeaderPanel = new Panel();
+            btnApplyPenalty = new Button();
+            numPenaltyRate = new NumericUpDown();
+            lblPenaltyRate = new Label();
             btnViewRentalIds = new Button();
             lblRentalsTitle = new Label();
             panelDatabase = new Panel();
@@ -230,6 +233,7 @@ namespace FinalsCode
             ((System.ComponentModel.ISupportInitialize)gridRentals).BeginInit();
             rentalsActionPanel.SuspendLayout();
             rentalsHeaderPanel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)numPenaltyRate).BeginInit();
             panelDatabase.SuspendLayout();
             dbCard.SuspendLayout();
             dbLogPanel.SuspendLayout();
@@ -2331,11 +2335,14 @@ namespace FinalsCode
             lblRentalsNotice.Name = "lblRentalsNotice";
             lblRentalsNotice.Size = new Size(360, 30);
             lblRentalsNotice.TabIndex = 0;
-            lblRentalsNotice.Text = "💡 Select one or more rows to process returns or confirm pickup / activate Reserved bookings.";
+            lblRentalsNotice.Text = "💡 Select rows to process returns (Overdue adds hourly penalty), or confirm pickup for Reserved bookings.";
             // 
             // rentalsHeaderPanel
             // 
             rentalsHeaderPanel.BackColor = Color.White;
+            rentalsHeaderPanel.Controls.Add(btnApplyPenalty);
+            rentalsHeaderPanel.Controls.Add(numPenaltyRate);
+            rentalsHeaderPanel.Controls.Add(lblPenaltyRate);
             rentalsHeaderPanel.Controls.Add(btnViewRentalIds);
             rentalsHeaderPanel.Controls.Add(lblRentalsTitle);
             rentalsHeaderPanel.Dock = DockStyle.Top;
@@ -2344,6 +2351,48 @@ namespace FinalsCode
             rentalsHeaderPanel.Padding = new Padding(14);
             rentalsHeaderPanel.Size = new Size(857, 56);
             rentalsHeaderPanel.TabIndex = 0;
+            // 
+            // btnApplyPenalty
+            // 
+            btnApplyPenalty.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnApplyPenalty.BackColor = Color.FromArgb(220, 38, 38);
+            btnApplyPenalty.Cursor = Cursors.Hand;
+            btnApplyPenalty.FlatAppearance.BorderSize = 0;
+            btnApplyPenalty.FlatStyle = FlatStyle.Flat;
+            btnApplyPenalty.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnApplyPenalty.ForeColor = Color.White;
+            btnApplyPenalty.Location = new Point(502, 10);
+            btnApplyPenalty.Name = "btnApplyPenalty";
+            btnApplyPenalty.Size = new Size(156, 36);
+            btnApplyPenalty.TabIndex = 4;
+            btnApplyPenalty.Text = "⏱ Apply Hourly Rate";
+            btnApplyPenalty.UseVisualStyleBackColor = false;
+            btnApplyPenalty.Click += btnApplyPenalty_Click;
+            // 
+            // numPenaltyRate
+            // 
+            numPenaltyRate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            numPenaltyRate.DecimalPlaces = 2;
+            numPenaltyRate.Font = new Font("Segoe UI", 9.5F);
+            numPenaltyRate.Increment = new decimal(new int[] { 25, 0, 0, 0 });
+            numPenaltyRate.Location = new Point(400, 15);
+            numPenaltyRate.Maximum = new decimal(new int[] { 50000, 0, 0, 0 });
+            numPenaltyRate.Name = "numPenaltyRate";
+            numPenaltyRate.Size = new Size(94, 24);
+            numPenaltyRate.TabIndex = 3;
+            numPenaltyRate.Value = new decimal(new int[] { 100, 0, 0, 0 });
+            // 
+            // lblPenaltyRate
+            // 
+            lblPenaltyRate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lblPenaltyRate.AutoSize = true;
+            lblPenaltyRate.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            lblPenaltyRate.ForeColor = Color.FromArgb(51, 65, 85);
+            lblPenaltyRate.Location = new Point(294, 19);
+            lblPenaltyRate.Name = "lblPenaltyRate";
+            lblPenaltyRate.Size = new Size(100, 15);
+            lblPenaltyRate.TabIndex = 2;
+            lblPenaltyRate.Text = "Penalty/Hr (₱):";
             // 
             // btnViewRentalIds
             // 
@@ -2575,6 +2624,7 @@ namespace FinalsCode
             rentalsActionPanel.PerformLayout();
             rentalsHeaderPanel.ResumeLayout(false);
             rentalsHeaderPanel.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)numPenaltyRate).EndInit();
             panelDatabase.ResumeLayout(false);
             dbCard.ResumeLayout(false);
             dbLogPanel.ResumeLayout(false);
@@ -2642,6 +2692,9 @@ namespace FinalsCode
         private Button btnAddCar;
         private Panel panelRentals;
         private Panel rentalsHeaderPanel;
+        private Button btnApplyPenalty;
+        private NumericUpDown numPenaltyRate;
+        private Label lblPenaltyRate;
         private Button btnViewRentalIds;
         private Label lblRentalsTitle;
         private Button btnActivatePickup;

@@ -22,6 +22,11 @@ namespace FinalsCode
         private string _addInteriorPhoto = "";
         private Label? _lblAddExteriorFile;
         private Label? _lblAddInteriorFile;
+        private int _editingCarId = 0;
+        private Label? _lblEditStatus;
+        private ComboBox? _cmbEditStatus;
+        private Button? _btnEditSelectedCar;
+        private Button? _btnCancelEditCar;
 
         public DashboardForm()
         {
@@ -153,6 +158,7 @@ namespace FinalsCode
             gridRentals.Columns.Add("ReturnDate", "Return Date");
             gridRentals.Columns.Add("Days", "Days");
             gridRentals.Columns.Add("Cost", "Total Cost");
+            gridRentals.Columns.Add("Penalty", "Penalty (Hourly)");
             gridRentals.Columns.Add("PickupLocation", "Pick-up Location");
             gridRentals.Columns.Add("PaymentMethod", "Payment");
             gridRentals.Columns.Add("IdPhotos", "ID Photos");
@@ -181,6 +187,7 @@ namespace FinalsCode
 
         public void LoadAllData()
         {
+            CarRentalService.SyncOverdueRentals();
             UpdateStats();
             LoadOverviewFleet();
             RefreshCategoryDropdowns();
@@ -689,6 +696,20 @@ namespace FinalsCode
                     ? "✔ 2 IDs"
                     : "—";
 
+                string penaltyText;
+                if (r.PenaltyAmount > 0)
+                {
+                    penaltyText = "₱" + r.PenaltyAmount.ToString("N2") + " (" + r.OverdueHours + "h @ ₱" + r.PenaltyPerHour.ToString("N0") + "/hr)";
+                }
+                else if (r.Status == "Active" || r.Status == "Overdue")
+                {
+                    penaltyText = "₱0.00 (₱" + r.PenaltyPerHour.ToString("N0") + "/hr)";
+                }
+                else
+                {
+                    penaltyText = "—";
+                }
+
                 int idx = gridRentals.Rows.Add(
                     "#" + r.RentalId,
                     r.CustomerName,
@@ -699,6 +720,7 @@ namespace FinalsCode
                     r.ReturnDate.ToString("yyyy-MM-dd"),
                     r.TotalDays + " days",
                     "₱" + r.TotalCost.ToString("F2"),
+                    penaltyText,
                     r.PickupLocation,
                     r.PaymentMethod,
                     idPhotoStatus,
@@ -706,7 +728,15 @@ namespace FinalsCode
                 );
                 gridRentals.Rows[idx].Tag = r;
 
-                if (r.Status == "Active")
+                if (r.Status == "Overdue")
+                {
+                    gridRentals.Rows[idx].DefaultCellStyle.BackColor = Color.FromArgb(254, 242, 242);
+                    gridRentals.Rows[idx].Cells["Status"].Style.ForeColor = Color.Crimson;
+                    gridRentals.Rows[idx].Cells["Status"].Style.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+                    gridRentals.Rows[idx].Cells["Penalty"].Style.ForeColor = Color.Crimson;
+                    gridRentals.Rows[idx].Cells["Penalty"].Style.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+                }
+                else if (r.Status == "Active")
                 {
                     gridRentals.Rows[idx].Cells["Status"].Style.ForeColor = Color.OrangeRed;
                 }
@@ -1396,7 +1426,8 @@ namespace FinalsCode
                 name, phone, email, idType, address,
                 itemsToBook, pickupLocation, paymentMethod, notes,
                 out rentals, out error,
-                savedLicensePath, savedValidIdPath);
+                savedLicensePath, savedValidIdPath,
+                numPenaltyRate.Value);
 
             if (success && rentals.Count > 0)
             {
@@ -1534,7 +1565,8 @@ namespace FinalsCode
                 name, phone, email, idType, address,
                 itemsToBook, pickupLocation, paymentMethod, notes,
                 out rentals, out error,
-                savedLicensePath, savedValidIdPath);
+                savedLicensePath, savedValidIdPath,
+                numPenaltyRate.Value);
 
             if (success && rentals.Count > 0)
             {
@@ -1591,17 +1623,61 @@ namespace FinalsCode
 
         private void SetupAddCarPhotoPickers()
         {
-            btnAddCar.Location = new Point(16, 468);
-
-            Label lblExterior = CreateAddPhotoLabel("Exterior Photo", 282);
-            Button btnExterior = CreateAddPhotoButton("Select Exterior", 300);
-            _lblAddExteriorFile = CreateAddPhotoFileLabel(332);
+            Label lblExterior = CreateAddPhotoLabel("Exterior Photo", 280);
+            Button btnExterior = CreateAddPhotoButton("Select Exterior", 298);
+            _lblAddExteriorFile = CreateAddPhotoFileLabel(328);
             btnExterior.Click += (s, e) => PickAddCarPhoto(true);
 
-            Label lblInterior = CreateAddPhotoLabel("Interior Photo", 356);
-            Button btnInterior = CreateAddPhotoButton("Select Interior", 374);
-            _lblAddInteriorFile = CreateAddPhotoFileLabel(406);
+            Label lblInterior = CreateAddPhotoLabel("Interior Photo", 350);
+            Button btnInterior = CreateAddPhotoButton("Select Interior", 368);
+            _lblAddInteriorFile = CreateAddPhotoFileLabel(398);
             btnInterior.Click += (s, e) => PickAddCarPhoto(false);
+
+            _lblEditStatus = CreateAddPhotoLabel("Vehicle Status (Edit Mode)", 420);
+            _lblEditStatus.Visible = false;
+
+            _cmbEditStatus = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5F),
+                Location = new Point(16, 438),
+                Size = new Size(275, 25),
+                Visible = false
+            };
+            _cmbEditStatus.Items.AddRange(new object[] { "Available", "Rented", "Maintenance" });
+            _cmbEditStatus.SelectedIndex = 0;
+
+            btnAddCar.Location = new Point(16, 472);
+            btnAddCar.Size = new Size(275, 40);
+
+            _btnEditSelectedCar = new Button
+            {
+                Text = "✏️ Edit Selected Vehicle",
+                Location = new Point(16, 520),
+                Size = new Size(275, 36),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(37, 99, 235),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            _btnEditSelectedCar.FlatAppearance.BorderSize = 0;
+            _btnEditSelectedCar.Click += (s, e) => LoadSelectedCarForEdit();
+
+            _btnCancelEditCar = new Button
+            {
+                Text = "✖ Cancel Edit",
+                Location = new Point(16, 562),
+                Size = new Size(275, 34),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(226, 232, 240),
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Visible = false
+            };
+            _btnCancelEditCar.FlatAppearance.BorderSize = 0;
+            _btnCancelEditCar.Click += (s, e) => ResetFleetFormToAddMode();
 
             addCarBox.Controls.Add(lblExterior);
             addCarBox.Controls.Add(btnExterior);
@@ -1609,6 +1685,10 @@ namespace FinalsCode
             addCarBox.Controls.Add(lblInterior);
             addCarBox.Controls.Add(btnInterior);
             addCarBox.Controls.Add(_lblAddInteriorFile);
+            addCarBox.Controls.Add(_lblEditStatus);
+            addCarBox.Controls.Add(_cmbEditStatus);
+            addCarBox.Controls.Add(_btnEditSelectedCar);
+            addCarBox.Controls.Add(_btnCancelEditCar);
         }
 
         private static Label CreateAddPhotoLabel(string text, int y)
@@ -1686,6 +1766,90 @@ namespace FinalsCode
             SetAddPhotoLabel(_lblAddInteriorFile, "");
         }
 
+        private void LoadSelectedCarForEdit()
+        {
+            if (gridFleet.SelectedRows.Count == 0)
+            {
+                MessageBox.Show("Please select a vehicle row in the Fleet Inventory table first.",
+                    "Selection Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (gridFleet.SelectedRows[0].Tag is not Car car)
+            {
+                MessageBox.Show("Could not read selected vehicle details.",
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            _editingCarId = car.Id;
+            lblAddCarTitle.Text = "✏️ Edit Vehicle (#" + car.Id + ")";
+            btnAddCar.Text = "💾 Save Vehicle Changes";
+            btnAddCar.BackColor = Color.FromArgb(37, 99, 235);
+
+            txtAddBrand.Text = car.Brand;
+            txtAddModel.Text = car.Model;
+            txtAddPlate.Text = car.PlateNumber;
+            numAddSeaters.Value = Math.Clamp(car.Seaters, (int)numAddSeaters.Minimum, (int)numAddSeaters.Maximum);
+            numAddRate.Value = Math.Clamp(car.DailyRate, numAddRate.Minimum, numAddRate.Maximum);
+
+            if (!string.IsNullOrWhiteSpace(car.Category))
+            {
+                if (!cmbAddCategory.Items.Contains(car.Category))
+                {
+                    int otherIdx = cmbAddCategory.Items.IndexOf("Other");
+                    if (otherIdx >= 0) cmbAddCategory.Items.Insert(otherIdx, car.Category);
+                    else cmbAddCategory.Items.Add(car.Category);
+                }
+                cmbAddCategory.SelectedItem = car.Category;
+            }
+            txtAddCustomCategory.Clear();
+            txtAddCustomCategory.Visible = false;
+            lblAddCustomCategory.Visible = false;
+
+            _addExteriorPhoto = car.ExteriorPhoto;
+            _addInteriorPhoto = car.InteriorPhoto;
+            SetAddPhotoLabel(_lblAddExteriorFile, _addExteriorPhoto);
+            SetAddPhotoLabel(_lblAddInteriorFile, _addInteriorPhoto);
+
+            if (_lblEditStatus != null) _lblEditStatus.Visible = true;
+            if (_cmbEditStatus != null)
+            {
+                _cmbEditStatus.Visible = true;
+                int statusIdx = _cmbEditStatus.Items.IndexOf(car.Status);
+                _cmbEditStatus.SelectedIndex = statusIdx >= 0 ? statusIdx : 0;
+            }
+            if (_btnCancelEditCar != null) _btnCancelEditCar.Visible = true;
+
+            txtAddBrand.Focus();
+        }
+
+        private void ResetFleetFormToAddMode()
+        {
+            _editingCarId = 0;
+            lblAddCarTitle.Text = "➕ Register New Vehicle";
+            btnAddCar.Text = "➕ Register Vehicle";
+            btnAddCar.BackColor = Color.FromArgb(5, 150, 105);
+
+            txtAddBrand.Clear();
+            txtAddModel.Clear();
+            txtAddPlate.Clear();
+            txtAddCustomCategory.Clear();
+            txtAddCustomCategory.Visible = false;
+            lblAddCustomCategory.Visible = false;
+            numAddSeaters.Value = 5;
+            numAddRate.Value = 60;
+            ClearAddCarPhotos();
+
+            if (_lblEditStatus != null) _lblEditStatus.Visible = false;
+            if (_cmbEditStatus != null)
+            {
+                _cmbEditStatus.Visible = false;
+                _cmbEditStatus.SelectedIndex = 0;
+            }
+            if (_btnCancelEditCar != null) _btnCancelEditCar.Visible = false;
+        }
+
         private void btnAddCar_Click(object sender, EventArgs e)
         {
             string brand = txtAddBrand.Text.Trim();
@@ -1706,21 +1870,30 @@ namespace FinalsCode
             int seaters = (int)numAddSeaters.Value;
             decimal rate = numAddRate.Value;
 
+            bool ok;
             string err;
-            if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err, _addExteriorPhoto, _addInteriorPhoto))
-            {
-                MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully Added!",
-                    "Saved to Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                ClearAddCarPhotos();
+            bool wasEditing = _editingCarId > 0;
 
-                txtAddBrand.Clear();
-                txtAddModel.Clear();
-                txtAddPlate.Clear();
-                txtAddCustomCategory.Clear();
-                txtAddCustomCategory.Visible = false;
-                lblAddCustomCategory.Visible = false;
-                numAddSeaters.Value = 5;
-                numAddRate.Value = 60;
+            if (wasEditing)
+            {
+                string status = _cmbEditStatus?.SelectedItem?.ToString() ?? "Available";
+                ok = CarRentalService.UpdateCar(_editingCarId, brand, model, cat, plate, seaters, rate, status, out err, _addExteriorPhoto, _addInteriorPhoto);
+            }
+            else
+            {
+                ok = CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err, _addExteriorPhoto, _addInteriorPhoto);
+            }
+
+            if (ok)
+            {
+                MessageBox.Show(
+                    wasEditing
+                        ? "Vehicle #" + _editingCarId + " ('" + brand + " " + model + "') changes saved to inventory!"
+                        : "Vehicle '" + brand + " " + model + "' successfully Added!",
+                    wasEditing ? "Inventory Updated" : "Saved to Database",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                ResetFleetFormToAddMode();
 
                 if (!cmbAddCategory.Items.Contains(cat))
                 {
@@ -1746,21 +1919,98 @@ namespace FinalsCode
             }
         }
 
+        private void btnApplyPenalty_Click(object sender, EventArgs e)
+        {
+            decimal hourlyRate = numPenaltyRate.Value;
+            var targetIds = new List<int>();
+
+            if (gridRentals.SelectedRows.Count > 0)
+            {
+                foreach (DataGridViewRow row in gridRentals.SelectedRows)
+                {
+                    string status = row.Cells["Status"].Value?.ToString() ?? "";
+                    if (status != "Active" && status != "Overdue") continue;
+
+                    string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
+                    if (int.TryParse(rawId.Replace("#", "").Trim(), out int rentalId))
+                    {
+                        targetIds.Add(rentalId);
+                    }
+                }
+
+                if (targetIds.Count == 0)
+                {
+                    MessageBox.Show(
+                        "Hourly penalty rates apply to unreturned (Active or Overdue) rentals only.",
+                        "No Unreturned Rental Selected",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
+            else
+            {
+                foreach (DataGridViewRow row in gridRentals.Rows)
+                {
+                    string status = row.Cells["Status"].Value?.ToString() ?? "";
+                    if (status != "Active" && status != "Overdue") continue;
+
+                    string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
+                    if (int.TryParse(rawId.Replace("#", "").Trim(), out int rentalId))
+                    {
+                        targetIds.Add(rentalId);
+                    }
+                }
+
+                if (targetIds.Count == 0)
+                {
+                    MessageBox.Show("There are currently no Active or Overdue rentals to update.",
+                        "No Unreturned Rentals", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
+
+            int updated = 0;
+            string summary = "";
+            foreach (int id in targetIds)
+            {
+                string msg;
+                if (CarRentalService.UpdateRentalPenaltyRate(id, hourlyRate, out msg))
+                {
+                    updated++;
+                    summary += "✔ " + msg + "\n";
+                }
+                else
+                {
+                    summary += "⚠ #" + id + ": " + msg + "\n";
+                }
+            }
+
+            MessageBox.Show(summary.TrimEnd(),
+                "Hourly Penalty Rate Applied (₱" + hourlyRate.ToString("N2") + "/hr)",
+                MessageBoxButtons.OK,
+                updated > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (updated > 0)
+            {
+                LoadAllData();
+            }
+        }
+
         private void btnReturnCar_Click(object sender, EventArgs e)
         {
             if (gridRentals.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Please select one or more Active rental rows to process the return.", "Selection Required",
+                MessageBox.Show("Please select one or more Active or Overdue rental rows to process the return.", "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            // Collect all selected Active rental IDs
+            // Collect all selected unreturned (Active or Overdue) rental IDs
             var activeIds = new List<int>();
             foreach (DataGridViewRow row in gridRentals.SelectedRows)
             {
                 string status = row.Cells["Status"].Value?.ToString() ?? "";
-                if (status != "Active") continue;
+                if (status != "Active" && status != "Overdue") continue;
 
                 string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
                 if (int.TryParse(rawId.Replace("#", "").Trim(), out int rentalId))
@@ -1773,7 +2023,7 @@ namespace FinalsCode
             {
                 string firstStatus = gridRentals.SelectedRows[0].Cells["Status"].Value?.ToString() ?? "";
                 MessageBox.Show(
-                    "Process Return is for Active rentals only.\n\n" +
+                    "Process Return is for Active or Overdue rentals only.\n\n" +
                     "Selected row status: " + firstStatus + "\n\n" +
                     "• To confirm pickup and make Reserved booking(s) Active, use '✅ Confirm Pickup / Activate'.",
                     "Wrong Status", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1849,7 +2099,7 @@ namespace FinalsCode
                     reservedIds.Add(rentalId);
                 else if (status == "Returned")
                     returnedIds.Add(rentalId);
-                else if (status == "Active")
+                else if (status == "Active" || status == "Overdue")
                     activeSelectedCount++;
             }
 
@@ -2286,6 +2536,9 @@ BEGIN
         SpecialRequest NVARCHAR(300) NULL,
         DriverLicensePath NVARCHAR(300) NULL,
         ValidIdPath NVARCHAR(300) NULL,
+        PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00,
+        OverdueHours INT NOT NULL DEFAULT 0,
+        PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         Status NVARCHAR(20) NOT NULL DEFAULT 'Active',
         CONSTRAINT FK_Rentals_Cars FOREIGN KEY (CarId) REFERENCES Cars(CarId)
     );
@@ -2300,6 +2553,9 @@ BEGIN
     IF COL_LENGTH('Rentals', 'SpecialRequest') IS NULL ALTER TABLE Rentals ADD SpecialRequest NVARCHAR(300) NULL;
     IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD DriverLicensePath NVARCHAR(300) NULL;
     IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
+    IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
+    IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
+    IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;
 END
 GO
 
