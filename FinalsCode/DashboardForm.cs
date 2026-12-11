@@ -17,10 +17,16 @@ namespace FinalsCode
         private string _resValidIdSourcePath = "";
         private string _walkLicenseSourcePath = "";
         private string _walkValidIdSourcePath = "";
+        private List<CustomerProfile> _customerHistory = new List<CustomerProfile>();
+        private string _addExteriorPhoto = "";
+        private string _addInteriorPhoto = "";
+        private Label? _lblAddExteriorFile;
+        private Label? _lblAddInteriorFile;
 
         public DashboardForm()
         {
             InitializeComponent();
+            SetupAddCarPhotoPickers();
             _clockTimer = new System.Windows.Forms.Timer();
             this.Load += DashboardForm_Load;
         }
@@ -36,9 +42,19 @@ namespace FinalsCode
             InitializeReservationForm();
             InitializeWalkInForm();
             SetupGrids();
+            gridFleet.CellDoubleClick += gridFleet_CellDoubleClick;
             CarRentalService.EnsureDatabaseTables(out _);
             LoadAllData();
             UpdateClock();
+
+            txtResCustName.Leave += (s, ev) => TryAutoFillCustomerFromName(
+                txtResCustName, txtResPhone, txtResEmail, cmbResIdType, txtResAddress,
+                ref _resLicenseSourcePath, ref _resValidIdSourcePath,
+                lblResLicenseFile, lblResValidIdFile, lblResFeedback);
+            txtWalkCustName.Leave += (s, ev) => TryAutoFillCustomerFromName(
+                txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType, txtWalkAddress,
+                ref _walkLicenseSourcePath, ref _walkValidIdSourcePath,
+                lblWalkLicenseFile, lblWalkValidIdFile, lblWalkFeedback);
 
             txtConnString.Text = CarRentalService.ConnectionString;
             if (cmbAddCategory.Items.Count > 0) cmbAddCategory.SelectedIndex = 0;
@@ -174,6 +190,395 @@ namespace FinalsCode
             PopulateWalkInCarComboBox();
             RecalculateReservationCost();
             RecalculateWalkInCost();
+            UpdateNotificationBadge();
+            RefreshCustomerHistoryAutocomplete();
+        }
+
+        private void RefreshCustomerHistoryAutocomplete()
+        {
+            _customerHistory = CarRentalService.GetCustomerHistory();
+
+            var source = new AutoCompleteStringCollection();
+            foreach (var profile in _customerHistory)
+            {
+                source.Add(profile.CustomerName);
+            }
+
+            foreach (TextBox nameBox in new[] { txtResCustName, txtWalkCustName })
+            {
+                nameBox.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+                nameBox.AutoCompleteSource = AutoCompleteSource.CustomSource;
+                nameBox.AutoCompleteCustomSource = source;
+            }
+        }
+
+        private void TryAutoFillCustomerFromName(
+            TextBox nameBox,
+            TextBox phoneBox,
+            TextBox emailBox,
+            ComboBox idTypeCombo,
+            TextBox addressBox,
+            ref string licenseSourcePath,
+            ref string validIdSourcePath,
+            Label licenseFileLabel,
+            Label validIdFileLabel,
+            Label feedbackLabel)
+        {
+            string typedName = nameBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(typedName) || !string.IsNullOrWhiteSpace(phoneBox.Text))
+            {
+                return;
+            }
+
+            CustomerProfile? match = _customerHistory.Find(
+                c => string.Equals(c.CustomerName.Trim(), typedName, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                ApplyCustomerProfile(
+                    match, nameBox, phoneBox, emailBox, idTypeCombo, addressBox,
+                    ref licenseSourcePath, ref validIdSourcePath,
+                    licenseFileLabel, validIdFileLabel, feedbackLabel);
+            }
+        }
+
+        private void ApplyCustomerProfile(
+            CustomerProfile profile,
+            TextBox nameBox,
+            TextBox phoneBox,
+            TextBox emailBox,
+            ComboBox idTypeCombo,
+            TextBox addressBox,
+            ref string licenseSourcePath,
+            ref string validIdSourcePath,
+            Label licenseFileLabel,
+            Label validIdFileLabel,
+            Label feedbackLabel)
+        {
+            nameBox.Text = profile.CustomerName;
+            phoneBox.Text = profile.CustomerPhone;
+            emailBox.Text = profile.CustomerEmail;
+            addressBox.Text = profile.CustomerAddress;
+
+            if (!string.IsNullOrWhiteSpace(profile.IdType))
+            {
+                int idx = idTypeCombo.Items.IndexOf(profile.IdType);
+                if (idx >= 0) idTypeCombo.SelectedIndex = idx;
+            }
+
+            string resolvedLicense = CarRentalService.ResolveAssetPath(profile.DriverLicensePath);
+            if (!string.IsNullOrWhiteSpace(resolvedLicense) && File.Exists(resolvedLicense))
+            {
+                licenseSourcePath = resolvedLicense;
+                licenseFileLabel.Text = "✔ History: " + Path.GetFileName(resolvedLicense);
+                licenseFileLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            }
+            else
+            {
+                licenseSourcePath = "";
+                licenseFileLabel.Text = "No file chosen";
+                licenseFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+            }
+
+            string resolvedValidId = CarRentalService.ResolveAssetPath(profile.ValidIdPath);
+            if (!string.IsNullOrWhiteSpace(resolvedValidId) && File.Exists(resolvedValidId))
+            {
+                validIdSourcePath = resolvedValidId;
+                validIdFileLabel.Text = "✔ History: " + Path.GetFileName(resolvedValidId);
+                validIdFileLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            }
+            else
+            {
+                validIdSourcePath = "";
+                validIdFileLabel.Text = "No file chosen";
+                validIdFileLabel.ForeColor = Color.FromArgb(100, 116, 139);
+            }
+
+            feedbackLabel.ForeColor = Color.FromArgb(5, 150, 105);
+            feedbackLabel.Text = "✔ Auto-filled returning customer '" + profile.CustomerName + "' (" + profile.TotalBookings + " previous booking/s).";
+        }
+
+        private CustomerProfile? ShowCustomerHistoryPicker()
+        {
+            _customerHistory = CarRentalService.GetCustomerHistory();
+            if (_customerHistory.Count == 0)
+            {
+                MessageBox.Show("No previous customer records found yet.", "Customer History Empty",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
+
+            CustomerProfile? chosen = null;
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "🕒 Returning Customer History — Select to Auto-Fill";
+                dialog.Size = new Size(780, 480);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.BackColor = Color.FromArgb(241, 245, 249);
+                dialog.MinimizeBox = false;
+                dialog.MaximizeBox = false;
+
+                Panel topPanel = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 12, 14, 10)
+                };
+
+                TextBox txtSearch = new TextBox
+                {
+                    Dock = DockStyle.Fill,
+                    Font = new Font("Segoe UI", 10F),
+                    PlaceholderText = "🔍 Search by customer name, phone, email, or address..."
+                };
+                topPanel.Controls.Add(txtSearch);
+
+                DataGridView grid = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    ReadOnly = true,
+                    MultiSelect = false,
+                    AllowUserToAddRows = false,
+                    AllowUserToDeleteRows = false,
+                    AllowUserToResizeRows = false,
+                    RowHeadersVisible = false,
+                    BackgroundColor = Color.White,
+                    BorderStyle = BorderStyle.None,
+                    SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                };
+                StyleGrid(grid);
+                int cName = grid.Columns.Add("Name", "Customer Name");
+                int cPhone = grid.Columns.Add("Phone", "Phone");
+                int cEmail = grid.Columns.Add("Email", "Email");
+                int cId = grid.Columns.Add("IdType", "Valid ID");
+                int cCount = grid.Columns.Add("Bookings", "Bookings");
+                int cLast = grid.Columns.Add("LastDate", "Last Booking");
+                grid.Columns[cName].FillWeight = 24;
+                grid.Columns[cPhone].FillWeight = 16;
+                grid.Columns[cEmail].FillWeight = 22;
+                grid.Columns[cId].FillWeight = 16;
+                grid.Columns[cCount].FillWeight = 10;
+                grid.Columns[cLast].FillWeight = 12;
+
+                void PopulateGrid(string filter)
+                {
+                    grid.Rows.Clear();
+                    string q = filter.Trim().ToLower();
+                    foreach (var p in _customerHistory)
+                    {
+                        if (!string.IsNullOrEmpty(q))
+                        {
+                            bool match = p.CustomerName.ToLower().Contains(q) ||
+                                         p.CustomerPhone.ToLower().Contains(q) ||
+                                         p.CustomerEmail.ToLower().Contains(q) ||
+                                         p.CustomerAddress.ToLower().Contains(q);
+                            if (!match) continue;
+                        }
+
+                        int rowIdx = grid.Rows.Add(
+                            p.CustomerName,
+                            p.CustomerPhone,
+                            p.CustomerEmail,
+                            p.IdType,
+                            p.TotalBookings,
+                            p.LastBookingDate.ToString("yyyy-MM-dd"));
+                        grid.Rows[rowIdx].Tag = p;
+                    }
+                }
+
+                PopulateGrid("");
+                txtSearch.TextChanged += (s, ev) => PopulateGrid(txtSearch.Text);
+
+                void SelectCurrentAndClose()
+                {
+                    if (grid.SelectedRows.Count > 0 && grid.SelectedRows[0].Tag is CustomerProfile p)
+                    {
+                        chosen = p;
+                        dialog.DialogResult = DialogResult.OK;
+                        dialog.Close();
+                    }
+                }
+
+                grid.CellDoubleClick += (s, ev) =>
+                {
+                    if (ev.RowIndex >= 0) SelectCurrentAndClose();
+                };
+
+                Panel bottomPanel = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 10, 14, 10)
+                };
+
+                Button btnSelect = new Button
+                {
+                    Text = "✔ Fill Form with Selected Customer",
+                    BackColor = Color.FromArgb(5, 150, 105),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(250, 36),
+                    Location = new Point(14, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnSelect.FlatAppearance.BorderSize = 0;
+                btnSelect.Click += (s, ev) => SelectCurrentAndClose();
+
+                Button btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    BackColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Color.FromArgb(51, 65, 85),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(100, 36),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Location = new Point(dialog.ClientSize.Width - 114, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnCancel.FlatAppearance.BorderSize = 0;
+                btnCancel.Click += (s, ev) => dialog.Close();
+
+                bottomPanel.Controls.Add(btnSelect);
+                bottomPanel.Controls.Add(btnCancel);
+
+                dialog.Controls.Add(grid);
+                dialog.Controls.Add(topPanel);
+                dialog.Controls.Add(bottomPanel);
+                dialog.ShowDialog(this);
+            }
+
+            return chosen;
+        }
+
+        private void UpdateNotificationBadge()
+        {
+            int unread = CarRentalService.GetUnreadNotificationCount();
+            if (unread > 0)
+            {
+                btnNotifications.BackColor = Color.FromArgb(254, 243, 199);
+                btnNotifications.ForeColor = Color.FromArgb(146, 64, 14);
+                btnNotifications.Text = "🔔 Pickup Alerts (" + unread + ")";
+            }
+            else
+            {
+                btnNotifications.BackColor = Color.FromArgb(241, 245, 249);
+                btnNotifications.ForeColor = Color.FromArgb(71, 85, 105);
+                btnNotifications.Text = "🔔 Notifications (0)";
+            }
+        }
+
+        private void btnNotifications_Click(object? sender, EventArgs e)
+        {
+            var notifications = CarRentalService.GetNotifications();
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "🔔 Pickup & Return Notifications";
+                dialog.Size = new Size(780, 460);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.BackColor = Color.FromArgb(241, 245, 249);
+                dialog.MinimizeBox = false;
+                dialog.MaximizeBox = false;
+
+                DataGridView grid = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    ReadOnly = true,
+                    AllowUserToAddRows = false,
+                    AllowUserToDeleteRows = false,
+                    AllowUserToResizeRows = false,
+                    RowHeadersVisible = false,
+                    BackgroundColor = Color.White,
+                    BorderStyle = BorderStyle.None,
+                    SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                };
+                StyleGrid(grid);
+                int colStatus = grid.Columns.Add("Status", "Status");
+                int colTitle = grid.Columns.Add("Title", "Notification");
+                int colMessage = grid.Columns.Add("Message", "Details");
+                int colTime = grid.Columns.Add("Time", "Date / Time");
+                grid.Columns[colStatus].FillWeight = 12;
+                grid.Columns[colTitle].FillWeight = 28;
+                grid.Columns[colMessage].FillWeight = 44;
+                grid.Columns[colTime].FillWeight = 16;
+
+                foreach (var n in notifications)
+                {
+                    int rowIdx = grid.Rows.Add(
+                        n.IsRead ? "Read" : "NEW",
+                        n.Title,
+                        n.Message,
+                        n.CreatedAt.ToString("MMM dd, hh:mm tt"));
+
+                    if (!n.IsRead)
+                    {
+                        grid.Rows[rowIdx].DefaultCellStyle.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+                        grid.Rows[rowIdx].Cells["Status"].Style.ForeColor = Color.FromArgb(217, 119, 6);
+                    }
+                    else
+                    {
+                        grid.Rows[rowIdx].Cells["Status"].Style.ForeColor = Color.Gray;
+                    }
+                }
+
+                Panel bottomBar = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 56,
+                    BackColor = Color.White,
+                    Padding = new Padding(14, 10, 14, 10)
+                };
+
+                Button btnMarkRead = new Button
+                {
+                    Text = "✔ Mark All as Read",
+                    BackColor = Color.FromArgb(5, 150, 105),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(165, 36),
+                    Location = new Point(14, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnMarkRead.FlatAppearance.BorderSize = 0;
+                btnMarkRead.Click += (s, ev) =>
+                {
+                    CarRentalService.MarkAllNotificationsRead();
+                    foreach (DataGridViewRow row in grid.Rows)
+                    {
+                        row.Cells["Status"].Value = "Read";
+                        row.Cells["Status"].Style.ForeColor = Color.Gray;
+                        row.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
+                    }
+                    UpdateNotificationBadge();
+                };
+
+                Button btnClose = new Button
+                {
+                    Text = "Close",
+                    BackColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Color.FromArgb(51, 65, 85),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                    Size = new Size(100, 36),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Location = new Point(dialog.ClientSize.Width - 114, 10),
+                    Cursor = Cursors.Hand
+                };
+                btnClose.FlatAppearance.BorderSize = 0;
+                btnClose.Click += (s, ev) => dialog.Close();
+
+                bottomBar.Controls.Add(btnMarkRead);
+                bottomBar.Controls.Add(btnClose);
+
+                dialog.Controls.Add(grid);
+                dialog.Controls.Add(bottomBar);
+                dialog.ShowDialog(this);
+            }
         }
 
         private void RefreshCategoryDropdowns()
@@ -260,6 +665,7 @@ namespace FinalsCode
                     "₱" + c.DailyRate.ToString("F2"),
                     c.Status
                 );
+                gridFleet.Rows[idx].Tag = c;
 
                 if (c.Status == "Available")
                 {
@@ -315,57 +721,71 @@ namespace FinalsCode
             }
         }
 
+        private void BindCarComboBoxPreserveSelection(ComboBox combo, List<Car> cars)
+        {
+            int? previousCarId = (combo.SelectedItem as Car)?.Id;
+
+            combo.DataSource = null;
+            combo.DisplayMember = "DisplayName";
+            combo.ValueMember = "Id";
+            combo.DataSource = cars;
+
+            if (previousCarId.HasValue)
+            {
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    if (cars[i].Id == previousCarId.Value)
+                    {
+                        combo.SelectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
         private void PopulateCarComboBox()
         {
-            var allCars = CarRentalService.GetAllCarsForBooking();
+            DateTime pickup = dtpResPickupDate.Value.Date;
+            DateTime returnDate = dtpResReturnDate.Value.Date;
+            var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: false);
 
-            cmbResCar.DataSource = null;
-            cmbResCar.DisplayMember = "DisplayName";
-            cmbResCar.ValueMember = "Id";
-            cmbResCar.DataSource = allCars;
+            BindCarComboBoxPreserveSelection(cmbResCar, availCars);
 
-            int availCount = 0;
-            int rentedCount = 0;
-            foreach (var c in allCars)
+            string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
+            if (availCars.Count == 0)
             {
-                if (c.Status == "Available") availCount++;
-                else if (c.Status == "Rented") rentedCount++;
-            }
-
-            if (allCars.Count == 0)
-            {
-                btnResSubmit.Enabled = false;
+                btnResSubmit.Enabled = _resCart.Count > 0;
                 lblResFeedback.ForeColor = Color.OrangeRed;
-                lblResFeedback.Text = "No vehicles found in database.";
+                lblResFeedback.Text = "No vehicles available for " + dateRange + ". Please choose different dates.";
             }
             else
             {
                 btnResSubmit.Enabled = true;
                 lblResFeedback.ForeColor = Color.Gray;
-                lblResFeedback.Text = availCount + " available now · " + rentedCount + " currently rented (advance booking allowed for non-conflicting dates)";
+                lblResFeedback.Text = availCars.Count + " vehicle(s) available for " + dateRange + ".";
             }
         }
 
         private void PopulateWalkInCarComboBox()
         {
-            var availCars = CarRentalService.GetAvailableCars();
+            DateTime pickup = DateTime.Today;
+            DateTime returnDate = dtpWalkReturnDate.Value.Date;
+            var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: true);
 
-            cmbWalkCar.DataSource = null;
-            cmbWalkCar.DisplayMember = "DisplayName";
-            cmbWalkCar.ValueMember = "Id";
-            cmbWalkCar.DataSource = availCars;
+            BindCarComboBoxPreserveSelection(cmbWalkCar, availCars);
 
+            string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
             if (availCars.Count == 0)
             {
-                btnWalkSubmit.Enabled = false;
+                btnWalkSubmit.Enabled = _walkCart.Count > 0;
                 lblWalkFeedback.ForeColor = Color.OrangeRed;
-                lblWalkFeedback.Text = "No available vehicles right now for immediate walk-in release.";
+                lblWalkFeedback.Text = "No vehicles available for immediate walk-in (" + dateRange + "). Try a shorter duration.";
             }
             else
             {
                 btnWalkSubmit.Enabled = true;
                 lblWalkFeedback.ForeColor = Color.Gray;
-                lblWalkFeedback.Text = availCars.Count + " vehicle(s) ready for immediate walk-in release today.";
+                lblWalkFeedback.Text = availCars.Count + " vehicle(s) available for walk-in (" + dateRange + ").";
             }
         }
 
@@ -653,21 +1073,60 @@ namespace FinalsCode
             RecalculateReservationCost();
         }
 
+        private void btnResViewPhotos_Click(object sender, EventArgs e)
+        {
+            ShowSelectedCarPhotos(cmbResCar);
+        }
+
+        private void btnWalkViewPhotos_Click(object sender, EventArgs e)
+        {
+            ShowSelectedCarPhotos(cmbWalkCar);
+        }
+
+        private void gridFleet_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            if (gridFleet.Rows[e.RowIndex].Tag is Car car)
+            {
+                using CarPhotosForm viewer = new CarPhotosForm(car);
+                viewer.ShowDialog(this);
+            }
+        }
+
+        private void ShowSelectedCarPhotos(ComboBox carCombo)
+        {
+            if (carCombo.SelectedItem is not Car car)
+            {
+                MessageBox.Show("Select a vehicle first, then open its photos.",
+                    "No Vehicle Selected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using CarPhotosForm viewer = new CarPhotosForm(car);
+            viewer.ShowDialog(this);
+        }
+
         private void dtpResPickupDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromPickup(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
         private void dtpResReturnDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromReturn(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
         private void numResDays_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromDays(dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
@@ -678,13 +1137,17 @@ namespace FinalsCode
 
         private void dtpWalkReturnDate_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromReturn(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
         private void numWalkDays_ValueChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingDates) return;
             SyncDatesFromDays(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
@@ -729,6 +1192,7 @@ namespace FinalsCode
                 txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
                 txtResAddress, txtResNotes, cmbResPickupLocation, cmbResPaymentMethod,
                 dtpResPickupDate, dtpResReturnDate, numResDays);
+            PopulateCarComboBox();
             RecalculateReservationCost();
         }
 
@@ -743,6 +1207,7 @@ namespace FinalsCode
                 txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
                 txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
                 dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
+            PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
         }
 
@@ -779,6 +1244,30 @@ namespace FinalsCode
         private void btnWalkUploadValidId_Click(object sender, EventArgs e)
         {
             PickIdPhoto(ref _walkValidIdSourcePath, lblWalkValidIdFile, "Select Valid ID Photo");
+        }
+
+        private void btnResHistory_Click(object sender, EventArgs e)
+        {
+            CustomerProfile? profile = ShowCustomerHistoryPicker();
+            if (profile != null)
+            {
+                ApplyCustomerProfile(
+                    profile, txtResCustName, txtResPhone, txtResEmail, cmbResIdType, txtResAddress,
+                    ref _resLicenseSourcePath, ref _resValidIdSourcePath,
+                    lblResLicenseFile, lblResValidIdFile, lblResFeedback);
+            }
+        }
+
+        private void btnWalkHistory_Click(object sender, EventArgs e)
+        {
+            CustomerProfile? profile = ShowCustomerHistoryPicker();
+            if (profile != null)
+            {
+                ApplyCustomerProfile(
+                    profile, txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType, txtWalkAddress,
+                    ref _walkLicenseSourcePath, ref _walkValidIdSourcePath,
+                    lblWalkLicenseFile, lblWalkValidIdFile, lblWalkFeedback);
+            }
         }
 
         private void btnResClear_Click(object sender, EventArgs e)
@@ -913,27 +1402,71 @@ namespace FinalsCode
             {
                 decimal grandTotal = 0;
                 string details = "";
+                bool hasActiveToday = false;
+                bool hasFutureAvailable = false;
+                bool hasPendingReturn = false;
+
                 foreach (var r in rentals)
                 {
                     grandTotal += r.TotalCost;
-                    string tag = r.Status == "Reserved" ? "Reserved" : "Active";
+                    string tag;
+                    if (r.Status == "Active")
+                    {
+                        hasActiveToday = true;
+                        tag = "Active — Ready for Pickup Today";
+                    }
+                    else if (r.IsCarCurrentlyRented)
+                    {
+                        hasPendingReturn = true;
+                        tag = "Reserved — Currently Rented (Ready After Return)";
+                    }
+                    else
+                    {
+                        hasFutureAvailable = true;
+                        tag = "Reserved — Scheduled for " + r.RentDate.ToString("MMM dd, yyyy");
+                    }
+
                     details += "• #" + r.RentalId + " — " + r.CarName + " (" + r.RentDate.ToString("MMM dd") + " → " + r.ReturnDate.ToString("MMM dd") + ", " + tag + ") = ₱" + r.TotalCost.ToString("N2") + "\n";
                 }
 
                 string folderNote = reusedFolder ? "Stored in existing customer folder" : "Created new customer folder";
                 string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
 
+                string dialogTitle;
+                string notificationNote;
+                if (hasActiveToday && !hasPendingReturn && !hasFutureAvailable)
+                {
+                    dialogTitle = "Booking Confirmed — Ready for Pickup";
+                    notificationNote = "🔔 Notification: Your vehicle(s) are confirmed & READY FOR PICKUP today at " + pickupLocation + ".";
+                }
+                else if (hasPendingReturn && !hasActiveToday)
+                {
+                    dialogTitle = "Advance Reservation Confirmed (Pending Return)";
+                    notificationNote = "🔔 Notification: Your advance reservation is confirmed at " + pickupLocation + ".\nNote: The vehicle is currently rented by another customer — you will receive a 'Ready for Pickup' notification once it is returned.";
+                }
+                else if (!hasActiveToday && hasFutureAvailable)
+                {
+                    dialogTitle = "Reservation Confirmed (Scheduled Pickup)";
+                    notificationNote = "🔔 Notification: Your reservation is confirmed! Your vehicle will be ready for pickup on your scheduled pick-up date at " + pickupLocation + ".";
+                }
+                else
+                {
+                    dialogTitle = "Bookings Confirmed";
+                    notificationNote = "🔔 Notification: Your booking(s) are confirmed at " + pickupLocation + ". Vehicles starting today are ready for pickup; future/rented vehicles will be ready on their scheduled date once returned.";
+                }
+
                 lblResFeedback.ForeColor = Color.Green;
-                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & IDs stored in " + folderPath + "!";
+                lblResFeedback.Text = "✔ " + rentals.Count + " reservation(s) saved & notification recorded!";
 
                 MessageBox.Show(
-                    rentals.Count + " Reservation(s) Saved to SQL Database!\n\n" +
+                    rentals.Count + " Reservation(s) Saved!\n\n" +
+                    notificationNote + "\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
                     "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Location: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
-                    "Reservation Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    dialogTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearReservationForm();
                 LoadAllData();
@@ -1017,16 +1550,17 @@ namespace FinalsCode
                 string folderPath = Path.GetDirectoryName(savedLicensePath) ?? "Assets\\Ids";
 
                 lblWalkFeedback.ForeColor = Color.Green;
-                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active! IDs stored in " + folderPath + ".";
+                lblWalkFeedback.Text = "✔ " + rentals.Count + " walk-in rental(s) active & Ready for Pickup notification created!";
 
                 MessageBox.Show(
                     rentals.Count + " Walk-In Rental(s) Saved & Released!\n\n" +
+                    "🔔 Notification: Vehicle(s) are READY FOR PICKUP now at " + pickupLocation + ".\n\n" +
                     "Customer: " + name + " (" + idType + ")\n" +
                     "ID Storage: " + folderNote + " (" + folderPath + ")\n" +
                     "Branch: " + pickupLocation + " · Payment: " + paymentMethod + "\n\n" +
                     details + "\n" +
                     "Grand Total: ₱" + grandTotal.ToString("N2"),
-                    "Walk-In Rental Recorded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Walk-In Ready for Pickup", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearWalkInForm();
                 LoadAllData();
@@ -1055,6 +1589,103 @@ namespace FinalsCode
             }
         }
 
+        private void SetupAddCarPhotoPickers()
+        {
+            btnAddCar.Location = new Point(16, 468);
+
+            Label lblExterior = CreateAddPhotoLabel("Exterior Photo", 282);
+            Button btnExterior = CreateAddPhotoButton("Select Exterior", 300);
+            _lblAddExteriorFile = CreateAddPhotoFileLabel(332);
+            btnExterior.Click += (s, e) => PickAddCarPhoto(true);
+
+            Label lblInterior = CreateAddPhotoLabel("Interior Photo", 356);
+            Button btnInterior = CreateAddPhotoButton("Select Interior", 374);
+            _lblAddInteriorFile = CreateAddPhotoFileLabel(406);
+            btnInterior.Click += (s, e) => PickAddCarPhoto(false);
+
+            addCarBox.Controls.Add(lblExterior);
+            addCarBox.Controls.Add(btnExterior);
+            addCarBox.Controls.Add(_lblAddExteriorFile);
+            addCarBox.Controls.Add(lblInterior);
+            addCarBox.Controls.Add(btnInterior);
+            addCarBox.Controls.Add(_lblAddInteriorFile);
+        }
+
+        private static Label CreateAddPhotoLabel(string text, int y)
+        {
+            return new Label
+            {
+                AutoSize = true,
+                Text = text,
+                Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Location = new Point(16, y)
+            };
+        }
+
+        private static Button CreateAddPhotoButton(string text, int y)
+        {
+            Button button = new Button
+            {
+                Text = text,
+                Location = new Point(16, y),
+                Size = new Size(275, 28),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = Color.FromArgb(30, 41, 59),
+                Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            return button;
+        }
+
+        private static Label CreateAddPhotoFileLabel(int y)
+        {
+            return new Label
+            {
+                Text = "No photo selected",
+                Font = new Font("Segoe UI", 8F),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                Location = new Point(16, y),
+                Size = new Size(275, 18),
+                AutoEllipsis = true
+            };
+        }
+
+        private void PickAddCarPhoto(bool exterior)
+        {
+            using CarPhotoPickerForm picker = new CarPhotoPickerForm(exterior ? "Select Exterior Photo" : "Select Interior Photo");
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+
+            if (exterior)
+            {
+                _addExteriorPhoto = picker.SelectedFileName;
+                SetAddPhotoLabel(_lblAddExteriorFile, _addExteriorPhoto);
+            }
+            else
+            {
+                _addInteriorPhoto = picker.SelectedFileName;
+                SetAddPhotoLabel(_lblAddInteriorFile, _addInteriorPhoto);
+            }
+        }
+
+        private static void SetAddPhotoLabel(Label? label, string fileName)
+        {
+            if (label == null) return;
+            bool chosen = !string.IsNullOrWhiteSpace(fileName);
+            label.Text = chosen ? fileName : "No photo selected";
+            label.ForeColor = chosen ? Color.FromArgb(5, 150, 105) : Color.FromArgb(100, 116, 139);
+        }
+
+        private void ClearAddCarPhotos()
+        {
+            _addExteriorPhoto = "";
+            _addInteriorPhoto = "";
+            SetAddPhotoLabel(_lblAddExteriorFile, "");
+            SetAddPhotoLabel(_lblAddInteriorFile, "");
+        }
+
         private void btnAddCar_Click(object sender, EventArgs e)
         {
             string brand = txtAddBrand.Text.Trim();
@@ -1076,10 +1707,11 @@ namespace FinalsCode
             decimal rate = numAddRate.Value;
 
             string err;
-            if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err))
+            if (CarRentalService.AddCar(brand, model, cat, plate, seaters, rate, out err, _addExteriorPhoto, _addInteriorPhoto))
             {
-                MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully saved into SQL Server (Cars table)!",
+                MessageBox.Show("Vehicle '" + brand + " " + model + "' successfully Added!",
                     "Saved to Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ClearAddCarPhotos();
 
                 txtAddBrand.Clear();
                 txtAddModel.Clear();
@@ -1150,13 +1782,19 @@ namespace FinalsCode
 
             int successCount = 0;
             string summary = "";
+            var pickupAlerts = new List<string>();
             foreach (int rentalId in activeIds)
             {
                 string msg;
-                if (CarRentalService.ReturnCar(rentalId, out msg))
+                string pickupAlert;
+                if (CarRentalService.ReturnCar(rentalId, out msg, out pickupAlert))
                 {
                     successCount++;
                     summary += "✔ " + msg + "\n";
+                    if (!string.IsNullOrWhiteSpace(pickupAlert))
+                    {
+                        pickupAlerts.Add("• " + pickupAlert);
+                    }
                 }
                 else
                 {
@@ -1166,6 +1804,17 @@ namespace FinalsCode
 
             MessageBox.Show(summary.TrimEnd(), "Return Processed (" + successCount + "/" + activeIds.Count + ")",
                 MessageBoxButtons.OK, successCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (pickupAlerts.Count > 0)
+            {
+                MessageBox.Show(
+                    "🔔 RESERVED CUSTOMER PICKUP NOTIFICATION\n\n" +
+                    "The following returned vehicle(s) now have a reserved customer ready for pickup:\n\n" +
+                    string.Join("\n\n", pickupAlerts),
+                    "Ready for Pickup — Notify Reserved Customer",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
 
             if (successCount > 0)
             {

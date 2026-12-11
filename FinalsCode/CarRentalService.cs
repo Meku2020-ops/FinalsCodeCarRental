@@ -15,6 +15,8 @@ namespace FinalsCode
         public int Seaters { get; set; } = 5;
         public decimal DailyRate { get; set; }
         public string Status { get; set; } = "Available";
+        public string ExteriorPhoto { get; set; } = "";
+        public string InteriorPhoto { get; set; } = "";
         public string DisplayName => Brand + " " + Model + " (" + Category + ", " + Seaters + "-Seater) - ₱" + DailyRate.ToString("F2") + "/day [" + Status + "]";
     }
 
@@ -39,6 +41,7 @@ namespace FinalsCode
         public string DriverLicensePath { get; set; } = "";
         public string ValidIdPath { get; set; } = "";
         public string Status { get; set; } = "Active";
+        public bool IsCarCurrentlyRented { get; set; }
     }
 
 
@@ -61,6 +64,30 @@ namespace FinalsCode
         public int TotalDays => (ReturnDate.Date - PickupDate.Date).Days;
         public decimal Subtotal => DailyRate * TotalDays;
         public string BookingType => (PickupDate.Date == DateTime.Today) ? "Active (Today)" : "Reserved (Advance)";
+    }
+
+    public class PickupNotification
+    {
+        public int NotificationId { get; set; }
+        public int RentalId { get; set; }
+        public string Title { get; set; } = "";
+        public string Message { get; set; } = "";
+        public string NotificationType { get; set; } = "BookingReady";
+        public bool IsRead { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
+    }
+
+    public class CustomerProfile
+    {
+        public string CustomerName { get; set; } = "";
+        public string CustomerPhone { get; set; } = "";
+        public string CustomerEmail { get; set; } = "";
+        public string IdType { get; set; } = "";
+        public string CustomerAddress { get; set; } = "";
+        public string DriverLicensePath { get; set; } = "";
+        public string ValidIdPath { get; set; } = "";
+        public int TotalBookings { get; set; }
+        public DateTime LastBookingDate { get; set; }
     }
 
     public static class CarRentalService
@@ -147,7 +174,9 @@ IF COL_LENGTH('Cars', 'Seaters') IS NULL
 BEGIN
     ALTER TABLE Cars ADD Seaters INT NOT NULL DEFAULT 5;
     EXEC(N'UPDATE Cars SET Seaters = 4 WHERE PlateNumber = ''MST-4040'';');
-END;";
+END;
+IF COL_LENGTH('Cars', 'ExteriorPhoto') IS NULL ALTER TABLE Cars ADD ExteriorPhoto NVARCHAR(260) NULL;
+IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;";
 
                     string createRentalsSql = @"
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Rentals')
@@ -204,7 +233,26 @@ IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdP
                         cmd.ExecuteNonQuery();
                     }
 
-                    message = "Cars and Rentals tables verified / created successfully!";
+                    string createNotificationsSql = @"
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Notifications')
+BEGIN
+    CREATE TABLE Notifications (
+        NotificationId INT IDENTITY(1,1) PRIMARY KEY,
+        RentalId INT NOT NULL,
+        Title NVARCHAR(150) NOT NULL,
+        Message NVARCHAR(500) NOT NULL,
+        NotificationType NVARCHAR(50) NOT NULL DEFAULT 'BookingReady',
+        IsRead BIT NOT NULL DEFAULT 0,
+        CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
+    );
+END;";
+
+                    using (SqlCommand cmd = new SqlCommand(createNotificationsSql, con))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    message = "Cars, Rentals, and Notifications tables verified / created successfully!";
                     return true;
                 }
             }
@@ -218,17 +266,65 @@ IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdP
 
         public static List<Car> GetCars()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY CarId ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY CarId ASC");
         }
 
         public static List<Car> GetAvailableCars()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
         }
 
         public static List<Car> GetAllCarsForBooking()
         {
-            return ReadCars("SELECT CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status FROM Cars ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY Brand ASC");
+        }
+
+        public static List<Car> GetAvailableCarsForDates(DateTime pickupDate, DateTime returnDate, bool requireCurrentlyAvailable = false)
+        {
+            var list = new List<Car>();
+            DateTime start = pickupDate.Date;
+            DateTime end = returnDate.Date;
+            if (end <= start) end = start.AddDays(1);
+            bool mustBeAvailableNow = requireCurrentlyAvailable || start == DateTime.Today;
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string sql = @"
+SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status, c.ExteriorPhoto, c.InteriorPhoto
+FROM Cars c
+WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
+  AND NOT EXISTS (
+      SELECT 1 FROM Rentals r
+      WHERE r.CarId = c.CarId
+        AND r.Status IN ('Active', 'Reserved')
+        AND r.RentDate < @ReturnDate
+        AND r.ReturnDate > @PickupDate
+  )
+ORDER BY c.Brand ASC";
+
+                    using (SqlCommand cmd = new SqlCommand(sql, con))
+                    {
+                        cmd.Parameters.AddWithValue("@MustBeAvailable", mustBeAvailableNow ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@PickupDate", start);
+                        cmd.Parameters.AddWithValue("@ReturnDate", end);
+
+                        using (SqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                list.Add(MapCar(reader));
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return list;
         }
 
         // Checks if a car already has an active/advance booking that overlaps with the requested dates.
@@ -284,6 +380,38 @@ WHERE CarId = @CarId
             }
         }
 
+        private const string CarColumns = "CarId, Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status, ExteriorPhoto, InteriorPhoto";
+
+        private static Car MapCar(SqlDataReader reader)
+        {
+            return new Car
+            {
+                Id = Convert.ToInt32(reader["CarId"]),
+                Brand = reader["Brand"].ToString()!,
+                Model = reader["Model"].ToString()!,
+                Category = reader["Category"].ToString()!,
+                PlateNumber = reader["PlateNumber"].ToString()!,
+                Seaters = Convert.ToInt32(reader["Seaters"]),
+                DailyRate = Convert.ToDecimal(reader["DailyRate"]),
+                Status = reader["Status"].ToString()!,
+                ExteriorPhoto = ReadOptionalString(reader, "ExteriorPhoto"),
+                InteriorPhoto = ReadOptionalString(reader, "InteriorPhoto")
+            };
+        }
+
+        private static string ReadOptionalString(SqlDataReader reader, string column)
+        {
+            try
+            {
+                int ordinal = reader.GetOrdinal(column);
+                return reader.IsDBNull(ordinal) ? "" : reader.GetString(ordinal);
+            }
+            catch (IndexOutOfRangeException)
+            {
+                return "";
+            }
+        }
+
         private static List<Car> ReadCars(string query)
         {
             var list = new List<Car>();
@@ -296,16 +424,7 @@ WHERE CarId = @CarId
                     {
                         while (reader.Read())
                         {
-                            Car car = new Car();
-                            car.Id = Convert.ToInt32(reader["CarId"]);
-                            car.Brand = reader["Brand"].ToString()!;
-                            car.Model = reader["Model"].ToString()!;
-                            car.Category = reader["Category"].ToString()!;
-                            car.PlateNumber = reader["PlateNumber"].ToString()!;
-                            car.Seaters = Convert.ToInt32(reader["Seaters"]);
-                            car.DailyRate = Convert.ToDecimal(reader["DailyRate"]);
-                            car.Status = reader["Status"].ToString()!;
-                            list.Add(car);
+                            list.Add(MapCar(reader));
                         }
                     }
                 }
@@ -420,24 +539,38 @@ WHERE CarId = @CarId
             {
                 string customerFolder = GetOrCreateCustomerIdFolder(customerName, out reusedExistingFolder);
                 string folderName = Path.GetFileName(customerFolder);
+                string folderPrefix = Path.GetFullPath(customerFolder) + Path.DirectorySeparatorChar;
                 string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
 
-                string licenseExt = Path.GetExtension(driverLicenseSourcePath);
-                if (string.IsNullOrWhiteSpace(licenseExt)) licenseExt = ".jpg";
-                string licenseFileName = "DriversLicense_" + timestamp + licenseExt;
-                string licenseDest = Path.Combine(customerFolder, licenseFileName);
-                File.Copy(driverLicenseSourcePath, licenseDest, true);
+                if (Path.GetFullPath(driverLicenseSourcePath).StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, Path.GetFileName(driverLicenseSourcePath));
+                }
+                else
+                {
+                    string licenseExt = Path.GetExtension(driverLicenseSourcePath);
+                    if (string.IsNullOrWhiteSpace(licenseExt)) licenseExt = ".jpg";
+                    string licenseFileName = "DriversLicense_" + timestamp + licenseExt;
+                    string licenseDest = Path.Combine(customerFolder, licenseFileName);
+                    File.Copy(driverLicenseSourcePath, licenseDest, true);
+                    savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, licenseFileName);
+                }
 
-                string validIdExt = Path.GetExtension(validIdSourcePath);
-                if (string.IsNullOrWhiteSpace(validIdExt)) validIdExt = ".jpg";
-                string safeIdType = SanitizeFolderOrFilePart(string.IsNullOrWhiteSpace(idType) ? "ValidID" : idType).Replace(" ", "");
-                string validIdFileName = "ValidID_" + safeIdType + "_" + timestamp + validIdExt;
-                string validIdDest = Path.Combine(customerFolder, validIdFileName);
-                File.Copy(validIdSourcePath, validIdDest, true);
+                if (Path.GetFullPath(validIdSourcePath).StartsWith(folderPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, Path.GetFileName(validIdSourcePath));
+                }
+                else
+                {
+                    string validIdExt = Path.GetExtension(validIdSourcePath);
+                    if (string.IsNullOrWhiteSpace(validIdExt)) validIdExt = ".jpg";
+                    string safeIdType = SanitizeFolderOrFilePart(string.IsNullOrWhiteSpace(idType) ? "ValidID" : idType).Replace(" ", "");
+                    string validIdFileName = "ValidID_" + safeIdType + "_" + timestamp + validIdExt;
+                    string validIdDest = Path.Combine(customerFolder, validIdFileName);
+                    File.Copy(validIdSourcePath, validIdDest, true);
+                    savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, validIdFileName);
+                }
 
-                // Store portable relative paths using Path.Combine
-                savedLicenseRelativePath = Path.Combine("Assets", "Ids", folderName, licenseFileName);
-                savedValidIdRelativePath = Path.Combine("Assets", "Ids", folderName, validIdFileName);
                 return true;
             }
             catch (Exception ex)
@@ -445,6 +578,63 @@ WHERE CarId = @CarId
                 error = "Could not save ID photos: " + ex.Message;
                 return false;
             }
+        }
+
+        public static List<CustomerProfile> GetCustomerHistory()
+        {
+            var list = new List<CustomerProfile>();
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string sql = @"
+WITH Ranked AS (
+    SELECT
+        CustomerName,
+        CustomerPhone,
+        ISNULL(CustomerEmail, '') AS CustomerEmail,
+        ISNULL(IdType, '') AS IdType,
+        ISNULL(CustomerAddress, '') AS CustomerAddress,
+        ISNULL(DriverLicensePath, '') AS DriverLicensePath,
+        ISNULL(ValidIdPath, '') AS ValidIdPath,
+        RentDate,
+        RentalId,
+        ROW_NUMBER() OVER (PARTITION BY LOWER(LTRIM(RTRIM(CustomerName))) ORDER BY RentalId DESC) AS rn,
+        COUNT(*) OVER (PARTITION BY LOWER(LTRIM(RTRIM(CustomerName)))) AS TotalBookings
+    FROM Rentals
+    WHERE LTRIM(RTRIM(CustomerName)) <> ''
+)
+SELECT CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress,
+       DriverLicensePath, ValidIdPath, RentDate AS LastBookingDate, TotalBookings
+FROM Ranked
+WHERE rn = 1
+ORDER BY RentalId DESC";
+
+                    using (SqlCommand cmd = new SqlCommand(sql, con))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new CustomerProfile
+                            {
+                                CustomerName = reader["CustomerName"].ToString()!,
+                                CustomerPhone = reader["CustomerPhone"].ToString()!,
+                                CustomerEmail = reader["CustomerEmail"].ToString()!,
+                                IdType = reader["IdType"].ToString()!,
+                                CustomerAddress = reader["CustomerAddress"].ToString()!,
+                                DriverLicensePath = reader["DriverLicensePath"].ToString()!,
+                                ValidIdPath = reader["ValidIdPath"].ToString()!,
+                                LastBookingDate = Convert.ToDateTime(reader["LastBookingDate"]),
+                                TotalBookings = Convert.ToInt32(reader["TotalBookings"])
+                            });
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return list;
         }
 
         public static List<Rental> GetRentals()
@@ -547,7 +737,7 @@ ORDER BY r.RentalId DESC";
             return AddCar(brand, model, category, plate, 5, rate, out error);
         }
 
-        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error)
+        public static bool AddCar(string brand, string model, string category, string plate, int seaters, decimal rate, out string error, string exteriorPhoto = "", string interiorPhoto = "")
         {
             error = "";
             if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(model))
@@ -575,7 +765,7 @@ ORDER BY r.RentalId DESC";
             {
                 using (SqlConnection con = OpenConnection())
                 {
-                    string query = "INSERT INTO Cars (Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status) VALUES (@Brand, @Model, @Category, @Plate, @Seaters, @Rate, 'Available')";
+                    string query = "INSERT INTO Cars (Brand, Model, Category, PlateNumber, Seaters, DailyRate, Status, ExteriorPhoto, InteriorPhoto) VALUES (@Brand, @Model, @Category, @Plate, @Seaters, @Rate, 'Available', @ExteriorPhoto, @InteriorPhoto)";
 
                     using (SqlCommand cmd = new SqlCommand(query, con))
                     {
@@ -585,6 +775,8 @@ ORDER BY r.RentalId DESC";
                         cmd.Parameters.AddWithValue("@Plate", plate.Trim().ToUpper());
                         cmd.Parameters.AddWithValue("@Seaters", seaters);
                         cmd.Parameters.AddWithValue("@Rate", rate);
+                        cmd.Parameters.AddWithValue("@ExteriorPhoto", string.IsNullOrWhiteSpace(exteriorPhoto) ? DBNull.Value : Path.GetFileName(exteriorPhoto.Trim()));
+                        cmd.Parameters.AddWithValue("@InteriorPhoto", string.IsNullOrWhiteSpace(interiorPhoto) ? DBNull.Value : Path.GetFileName(interiorPhoto.Trim()));
                         cmd.ExecuteNonQuery();
                     }
 
@@ -699,9 +891,10 @@ ORDER BY r.RentalId DESC";
 
                         decimal dailyRate = 0;
                         string carName = "";
+                        string carCurrentStatus = "Available";
 
                         using (SqlCommand selectCmd = new SqlCommand(
-                            "SELECT Brand + ' ' + Model AS CarName, DailyRate FROM Cars WHERE CarId = @CarId", con, tx))
+                            "SELECT Brand + ' ' + Model AS CarName, DailyRate, Status FROM Cars WHERE CarId = @CarId", con, tx))
                         {
                             selectCmd.Parameters.AddWithValue("@CarId", item.CarId);
                             using (SqlDataReader reader = selectCmd.ExecuteReader())
@@ -714,6 +907,7 @@ ORDER BY r.RentalId DESC";
                                 }
                                 carName = reader["CarName"].ToString()!;
                                 dailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                                carCurrentStatus = reader["Status"].ToString()!;
                             }
                         }
 
@@ -786,7 +980,28 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                         rental.DriverLicensePath = driverLicensePath.Trim();
                         rental.ValidIdPath = validIdPath.Trim();
                         rental.Status = reservationStatus;
+                        rental.IsCarCurrentlyRented = (carCurrentStatus == "Rented");
                         rentals.Add(rental);
+
+                        string notifTitle;
+                        string notifMsg;
+                        if (reservationStatus == "Active")
+                        {
+                            notifTitle = "Ready for Pickup — #" + newRentalId;
+                            notifMsg = carName + " is READY FOR PICKUP today by " + customerName.Trim() + " (" + customerPhone.Trim() + ") at " + pickupLocation.Trim() + ".";
+                        }
+                        else if (rental.IsCarCurrentlyRented)
+                        {
+                            notifTitle = "Advance Reservation (Pending Return) — #" + newRentalId;
+                            notifMsg = carName + " is reserved for " + customerName.Trim() + " (" + customerPhone.Trim() + ") on " + rentDate.ToString("MMM dd, yyyy") + " at " + pickupLocation.Trim() + ". Vehicle is currently rented — a Ready for Pickup alert will be sent once returned.";
+                        }
+                        else
+                        {
+                            notifTitle = "Reservation Confirmed (" + rentDate.ToString("MMM dd") + ") — #" + newRentalId;
+                            notifMsg = carName + " is reserved for " + customerName.Trim() + " (" + customerPhone.Trim() + ") — scheduled pickup on " + rentDate.ToString("MMM dd, yyyy") + " at " + pickupLocation.Trim() + ".";
+                        }
+
+                        CreateNotification(con, tx, newRentalId, notifTitle, notifMsg, "BookingReady");
                     }
 
                     tx.Commit();
@@ -803,6 +1018,12 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
         public static bool ReturnCar(int rentalId, out string message)
         {
+            return ReturnCar(rentalId, out message, out _);
+        }
+
+        public static bool ReturnCar(int rentalId, out string message, out string pickupNotificationMessage)
+        {
+            pickupNotificationMessage = "";
             try
             {
                 using (SqlConnection con = OpenConnection())
@@ -810,8 +1031,13 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
                     int carId = 0;
                     string status = "";
+                    string carName = "";
 
-                    using (SqlCommand checkCmd = new SqlCommand("SELECT CarId, Status FROM Rentals WHERE RentalId = @RentalId", con))
+                    using (SqlCommand checkCmd = new SqlCommand(@"
+SELECT r.CarId, r.Status, c.Brand + ' ' + c.Model AS CarName
+FROM Rentals r
+INNER JOIN Cars c ON r.CarId = c.CarId
+WHERE r.RentalId = @RentalId", con))
                     {
                         checkCmd.Parameters.AddWithValue("@RentalId", rentalId);
                         using (SqlDataReader reader = checkCmd.ExecuteReader())
@@ -823,6 +1049,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                             }
                             carId = Convert.ToInt32(reader["CarId"]);
                             status = reader["Status"].ToString()!;
+                            carName = reader["CarName"].ToString()!;
                         }
                     }
 
@@ -846,29 +1073,35 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                         updateRentCmd.ExecuteNonQuery();
                     }
 
-                    // Check if there's a future 'Reserved' booking for the same car that starts today or later
-                    bool hasFutureReservation = false;
-                    using (SqlCommand futureCmd = new SqlCommand(
-                        "SELECT COUNT(*) FROM Rentals WHERE CarId = @CarId AND Status = 'Reserved' AND RentDate >= @Today", con))
-                    {
-                        futureCmd.Parameters.AddWithValue("@CarId", carId);
-                        futureCmd.Parameters.AddWithValue("@Today", DateTime.Today);
-                        hasFutureReservation = Convert.ToInt32(futureCmd.ExecuteScalar()) > 0;
-                    }
-
-                    // If the returned car's pickup date is today, activate the next reserved booking
+                    // Find the next Reserved customer waiting for this car (today or future)
                     int nextReservedId = 0;
-                    using (SqlCommand nextCmd = new SqlCommand(
-                        "SELECT TOP 1 RentalId FROM Rentals WHERE CarId = @CarId AND Status = 'Reserved' AND RentDate = @Today ORDER BY RentalId ASC", con))
+                    string nextCustomerName = "";
+                    string nextCustomerPhone = "";
+                    string nextPickupLocation = "";
+                    DateTime nextPickupDate = DateTime.Today;
+
+                    using (SqlCommand nextCmd = new SqlCommand(@"
+SELECT TOP 1 RentalId, CustomerName, CustomerPhone, RentDate, ISNULL(PickupLocation, 'Main Office') AS PickupLocation
+FROM Rentals
+WHERE CarId = @CarId AND Status = 'Reserved' AND RentDate >= @Today
+ORDER BY RentDate ASC, RentalId ASC", con))
                     {
                         nextCmd.Parameters.AddWithValue("@CarId", carId);
                         nextCmd.Parameters.AddWithValue("@Today", DateTime.Today);
-                        object? result = nextCmd.ExecuteScalar();
-                        if (result != null && result != DBNull.Value)
-                            nextReservedId = Convert.ToInt32(result);
+                        using (SqlDataReader reader = nextCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                nextReservedId = Convert.ToInt32(reader["RentalId"]);
+                                nextCustomerName = reader["CustomerName"].ToString()!;
+                                nextCustomerPhone = reader["CustomerPhone"].ToString()!;
+                                nextPickupDate = Convert.ToDateTime(reader["RentDate"]);
+                                nextPickupLocation = reader["PickupLocation"].ToString()!;
+                            }
+                        }
                     }
 
-                    if (nextReservedId > 0)
+                    if (nextReservedId > 0 && nextPickupDate.Date == DateTime.Today)
                     {
                         // Activate the next booking that starts today
                         using (SqlCommand activateCmd = new SqlCommand(
@@ -883,7 +1116,13 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                             updateCarCmd.Parameters.AddWithValue("@CarId", carId);
                             updateCarCmd.ExecuteNonQuery();
                         }
-                        message = "Rental #" + rentalId + " returned. Next reservation #" + nextReservedId + " has been automatically activated!";
+
+                        string notifTitle = "Ready for Pickup (Returned) — #" + nextReservedId;
+                        pickupNotificationMessage = carName + " has been returned and is now READY FOR PICKUP by reserved customer " +
+                            nextCustomerName + " (" + nextCustomerPhone + ") — Reservation #" + nextReservedId + " at " + nextPickupLocation + "!";
+                        CreateNotification(con, null, nextReservedId, notifTitle, pickupNotificationMessage, "ReturnReadyForReserved");
+
+                        message = "Rental #" + rentalId + " returned. Next reservation #" + nextReservedId + " (" + nextCustomerName + ") is now READY FOR PICKUP and automatically activated!";
                     }
                     else
                     {
@@ -893,10 +1132,22 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
                             updateCarCmd.Parameters.AddWithValue("@CarId", carId);
                             updateCarCmd.ExecuteNonQuery();
                         }
-                        if (hasFutureReservation)
-                            message = "Rental #" + rentalId + " returned. Vehicle is now Available (advance reservation pending for a future date).";
+
+                        if (nextReservedId > 0)
+                        {
+                            string notifTitle = "Vehicle Returned — Upcoming Pickup Ready (#" + nextReservedId + ")";
+                            pickupNotificationMessage = carName + " has been returned and is now READY FOR PICKUP for reserved customer " +
+                                nextCustomerName + " (" + nextCustomerPhone + ") — Reservation #" + nextReservedId +
+                                " (Pick-up: " + nextPickupDate.ToString("MMM dd, yyyy") + " at " + nextPickupLocation + ").";
+                            CreateNotification(con, null, nextReservedId, notifTitle, pickupNotificationMessage, "ReturnReadyForReserved");
+
+                            message = "Rental #" + rentalId + " returned. Vehicle is now Available and ready for reserved customer " +
+                                nextCustomerName + " (Reservation #" + nextReservedId + " on " + nextPickupDate.ToString("MMM dd, yyyy") + ").";
+                        }
                         else
+                        {
                             message = "Rental #" + rentalId + " returned successfully! Vehicle is now Available.";
+                        }
                     }
 
                     return true;
@@ -906,6 +1157,104 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
             {
                 message = ex.Message;
                 return false;
+            }
+        }
+
+        public static void CreateNotification(SqlConnection con, SqlTransaction? tx, int rentalId, string title, string message, string notificationType)
+        {
+            string sql = @"
+INSERT INTO Notifications (RentalId, Title, Message, NotificationType, IsRead)
+VALUES (@RentalId, @Title, @Message, @Type, 0);";
+            using (SqlCommand cmd = new SqlCommand(sql, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@RentalId", rentalId);
+                cmd.Parameters.AddWithValue("@Title", title);
+                cmd.Parameters.AddWithValue("@Message", message);
+                cmd.Parameters.AddWithValue("@Type", notificationType);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public static List<PickupNotification> GetNotifications()
+        {
+            var list = new List<PickupNotification>();
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string sql = @"
+SELECT TOP 50 NotificationId, RentalId, Title, Message, NotificationType, IsRead, CreatedAt
+FROM Notifications
+ORDER BY IsRead ASC, NotificationId DESC";
+                    using (SqlCommand cmd = new SqlCommand(sql, con))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new PickupNotification
+                            {
+                                NotificationId = Convert.ToInt32(reader["NotificationId"]),
+                                RentalId = Convert.ToInt32(reader["RentalId"]),
+                                Title = reader["Title"].ToString()!,
+                                Message = reader["Message"].ToString()!,
+                                NotificationType = reader["NotificationType"].ToString()!,
+                                IsRead = Convert.ToBoolean(reader["IsRead"]),
+                                CreatedAt = Convert.ToDateTime(reader["CreatedAt"])
+                            });
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return list;
+        }
+
+        public static int GetUnreadNotificationCount()
+        {
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Notifications WHERE IsRead = 0", con))
+                {
+                    return Convert.ToInt32(cmd.ExecuteScalar());
+                }
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        public static void MarkNotificationRead(int notificationId)
+        {
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlCommand cmd = new SqlCommand("UPDATE Notifications SET IsRead = 1 WHERE NotificationId = @Id", con))
+                {
+                    cmd.Parameters.AddWithValue("@Id", notificationId);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static void MarkAllNotificationsRead()
+        {
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlCommand cmd = new SqlCommand("UPDATE Notifications SET IsRead = 1 WHERE IsRead = 0", con))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch
+            {
             }
         }
 
