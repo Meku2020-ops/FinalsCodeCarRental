@@ -64,7 +64,7 @@ namespace FinalsCode
                     car.Seaters + " Seaters",
                     "₱" + car.DailyRate.ToString("F2"),
                     car.Status
-                );
+                );//ss
 
                 if (car.Status == "Available")
                 {
