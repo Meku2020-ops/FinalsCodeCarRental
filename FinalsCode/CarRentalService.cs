@@ -70,6 +70,12 @@ namespace FinalsCode
         public string BookingType => (PickupDate.Date == DateTime.Today) ? "Active (Today)" : "Reserved (Advance)";
     }
 
+    public class RentalDateRange
+    {
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+    }
+
     public class PickupNotification
     {
         public int NotificationId { get; set; }
@@ -309,8 +315,8 @@ WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
       SELECT 1 FROM Rentals r
       WHERE r.CarId = c.CarId
         AND r.Status IN ('Active', 'Overdue', 'Reserved')
-        AND r.RentDate < @ReturnDate
-        AND r.ReturnDate > @PickupDate
+        AND r.RentDate <= @ReturnDate
+        AND r.ReturnDate >= @PickupDate
   )
 ORDER BY c.Brand ASC";
 
@@ -351,8 +357,8 @@ SELECT COUNT(*) FROM Rentals
 WHERE CarId = @CarId
   AND Status IN ('Active', 'Overdue', 'Reserved')
   AND RentalId <> @ExcludeId
-  AND RentDate < @ReturnDate
-  AND ReturnDate > @PickupDate";
+  AND RentDate <= @ReturnDate
+  AND ReturnDate >= @PickupDate";
 
             using (SqlCommand cmd = new SqlCommand(sql, con, tx))
             {
@@ -362,6 +368,73 @@ WHERE CarId = @CarId
                 cmd.Parameters.AddWithValue("@ReturnDate", returnDate.Date);
                 int count = Convert.ToInt32(cmd.ExecuteScalar());
                 return count > 0;
+            }
+        }
+
+        private static void LockCarSchedule(SqlConnection con, SqlTransaction tx, int carId)
+        {
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT CarId FROM Cars WITH (UPDLOCK, HOLDLOCK) WHERE CarId = @CarId", con, tx))
+            {
+                cmd.Parameters.AddWithValue("@CarId", carId);
+                cmd.ExecuteScalar();
+            }
+        }
+
+        public static bool TryGetOccupiedDateRanges(
+            int carId,
+            List<int> excludedRentalIds,
+            out List<RentalDateRange> ranges,
+            out string error)
+        {
+            ranges = new List<RentalDateRange>();
+            error = "";
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    string exclusions = "";
+                    using (SqlCommand cmd = new SqlCommand())
+                    {
+                        cmd.Connection = con;
+                        cmd.Parameters.AddWithValue("@CarId", carId);
+                        if (excludedRentalIds != null)
+                        {
+                            for (int index = 0; index < excludedRentalIds.Count; index++)
+                            {
+                                string parameterName = "@ExcludedRental" + index;
+                                exclusions += " AND RentalId <> " + parameterName;
+                                cmd.Parameters.AddWithValue(parameterName, excludedRentalIds[index]);
+                            }
+                        }
+                        cmd.CommandText = @"
+SELECT RentDate, ReturnDate
+FROM Rentals
+WHERE CarId = @CarId
+  AND Status IN ('Active', 'Overdue', 'Reserved')" + exclusions + @"
+ORDER BY RentDate, RentalId";
+
+                        using (SqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                ranges.Add(new RentalDateRange
+                                {
+                                    StartDate = Convert.ToDateTime(reader["RentDate"]).Date,
+                                    EndDate = Convert.ToDateTime(reader["ReturnDate"]).Date
+                                });
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ranges.Clear();
+                error = ex.Message;
+                return false;
             }
         }
 
@@ -388,8 +461,8 @@ FROM Rentals r
 WHERE r.CarId = @CarId
   AND r.Status IN ('Active', 'Overdue', 'Reserved')
   AND r.RentalId <> @ExcludeId
-  AND r.RentDate < @ReturnDate
-  AND r.ReturnDate > @PickupDate
+  AND r.RentDate <= @ReturnDate
+  AND r.ReturnDate >= @PickupDate
 ORDER BY r.RentDate ASC, r.RentalId ASC";
 
             var lines = new List<string>();
@@ -433,6 +506,7 @@ ORDER BY r.RentDate ASC, r.RentalId ASC";
             try
             {
                 using (SqlConnection con = OpenConnection())
+                using (SqlTransaction tx = con.BeginTransaction())
                 {
                     int carId = 0;
                     string status = "";
@@ -447,7 +521,7 @@ SELECT r.CarId, r.Status, r.CustomerName, r.RentDate, r.ReturnDate,
        c.Brand + ' ' + c.Model AS CarName, c.DailyRate
 FROM Rentals r
 INNER JOIN Cars c ON r.CarId = c.CarId
-WHERE r.RentalId = @RentalId", con))
+WHERE r.RentalId = @RentalId", con, tx))
                     {
                         getCmd.Parameters.AddWithValue("@RentalId", rentalId);
                         using (SqlDataReader reader = getCmd.ExecuteReader())
@@ -480,11 +554,12 @@ WHERE r.RentalId = @RentalId", con))
                         return false;
                     }
 
-                    if (HasDateConflict(con, carId, pickup, due, rentalId))
+                    LockCarSchedule(con, tx, carId);
+                    if (HasDateConflict(con, tx, carId, pickup, due, rentalId))
                     {
                         message = "Cannot reschedule " + customerName + " on '" + carName +
                                   "' for " + pickup.ToString("yyyy-MM-dd") + " → " + due.ToString("yyyy-MM-dd") +
-                                  ".\n\n" + DescribeDateConflict(con, null, carId, pickup, due, rentalId);
+                                  ".\n\n" + DescribeDateConflict(con, tx, carId, pickup, due, rentalId);
                         return false;
                     }
 
@@ -492,7 +567,7 @@ WHERE r.RentalId = @RentalId", con))
                     using (SqlCommand updateCmd = new SqlCommand(@"
 UPDATE Rentals
 SET RentDate = @Pickup, ReturnDate = @Return, TotalDays = @Days, TotalCost = @Cost
-WHERE RentalId = @RentalId", con))
+WHERE RentalId = @RentalId", con, tx))
                     {
                         updateCmd.Parameters.AddWithValue("@Pickup", pickup);
                         updateCmd.Parameters.AddWithValue("@Return", due);
@@ -502,6 +577,7 @@ WHERE RentalId = @RentalId", con))
                         updateCmd.ExecuteNonQuery();
                     }
 
+                    tx.Commit();
                     message = "Rental #" + rentalId + " (" + customerName + ", " + carName + ") rescheduled from " +
                               oldPickup.ToString("yyyy-MM-dd") + " → " + oldReturn.ToString("yyyy-MM-dd") +
                               " to " + pickup.ToString("yyyy-MM-dd") + " → " + due.ToString("yyyy-MM-dd") +
@@ -1255,6 +1331,13 @@ WHERE CarId = @CarId";
                 using (SqlConnection con = OpenConnection())
                 using (SqlTransaction tx = con.BeginTransaction())
                 {
+                    var carIdsToLock = new List<int>();
+                    foreach (BookingCartItem item in items)
+                        carIdsToLock.Add(item.CarId);
+                    carIdsToLock.Sort();
+                    foreach (int carId in carIdsToLock)
+                        LockCarSchedule(con, tx, carId);
+
                     foreach (BookingCartItem item in items)
                     {
                         DateTime rentDate = item.PickupDate.Date;

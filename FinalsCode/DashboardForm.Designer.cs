@@ -81,9 +81,9 @@ namespace FinalsCode
             btnResAddCar = new Button();
             numResDays = new NumericUpDown();
             lblResDays = new Label();
-            dtpResReturnDate = new DateTimePicker();
+            dtpResReturnDate = new AvailabilityDatePicker();
             lblResReturnDate = new Label();
-            dtpResPickupDate = new DateTimePicker();
+            dtpResPickupDate = new AvailabilityDatePicker();
             lblResPickupDate = new Label();
             cmbResCar = new ComboBox();
             btnResViewPhotos = new Button();
@@ -134,9 +134,9 @@ namespace FinalsCode
             btnWalkAddCar = new Button();
             numWalkDays = new NumericUpDown();
             lblWalkDays = new Label();
-            dtpWalkReturnDate = new DateTimePicker();
+            dtpWalkReturnDate = new AvailabilityDatePicker();
             lblWalkReturnDate = new Label();
-            dtpWalkPickupDate = new DateTimePicker();
+            dtpWalkPickupDate = new AvailabilityDatePicker();
             lblWalkPickupDate = new Label();
             cmbWalkCar = new ComboBox();
             btnWalkViewPhotos = new Button();
@@ -2773,9 +2773,9 @@ namespace FinalsCode
         private ComboBox cmbResCar;
         private Button btnResViewPhotos;
         private Label lblResPickupDate;
-        private DateTimePicker dtpResPickupDate;
+        private AvailabilityDatePicker dtpResPickupDate;
         private Label lblResReturnDate;
-        private DateTimePicker dtpResReturnDate;
+        private AvailabilityDatePicker dtpResReturnDate;
         private Label lblResDays;
         private NumericUpDown numResDays;
         private Label lblResPickupLocation;
@@ -2823,9 +2823,9 @@ namespace FinalsCode
         private ComboBox cmbWalkCar;
         private Button btnWalkViewPhotos;
         private Label lblWalkPickupDate;
-        private DateTimePicker dtpWalkPickupDate;
+        private AvailabilityDatePicker dtpWalkPickupDate;
         private Label lblWalkReturnDate;
-        private DateTimePicker dtpWalkReturnDate;
+        private AvailabilityDatePicker dtpWalkReturnDate;
         private Label lblWalkDays;
         private NumericUpDown numWalkDays;
         private Label lblWalkPickupLocation;

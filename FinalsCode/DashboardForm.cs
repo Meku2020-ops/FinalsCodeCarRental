@@ -85,7 +85,7 @@ namespace FinalsCode
             if (paymentCombo.Items.Count > 0) paymentCombo.SelectedIndex = 0;
         }
 
-        private void ResetDates(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
+        private void ResetDates(AvailabilityDatePicker pickupPicker, AvailabilityDatePicker returnPicker, NumericUpDown daysInput)
         {
             _isUpdatingDates = true;
             try
@@ -794,6 +794,66 @@ namespace FinalsCode
             }
         }
 
+        private bool IsScheduleRangeOccupied(
+            DateTime pickup,
+            DateTime due,
+            List<RentalDateRange> ranges,
+            List<BookingCartItem> cart,
+            int carId)
+        {
+            foreach (RentalDateRange range in ranges)
+            {
+                if (range.StartDate.Date <= due.Date && range.EndDate.Date >= pickup.Date)
+                    return true;
+            }
+
+            foreach (BookingCartItem item in cart)
+            {
+                if (item.CarId == carId &&
+                    item.PickupDate.Date <= due.Date &&
+                    item.ReturnDate.Date >= pickup.Date)
+                    return true;
+            }
+            return false;
+        }
+
+        private bool RefreshBookingCalendarAvailability(
+            ComboBox carCombo,
+            AvailabilityDatePicker pickupPicker,
+            AvailabilityDatePicker returnPicker,
+            List<BookingCartItem> cart,
+            Label feedbackLabel)
+        {
+            Car? car = carCombo.SelectedItem as Car;
+            if (car == null)
+            {
+                pickupPicker.IsDateUnavailable = null;
+                returnPicker.IsDateUnavailable = null;
+                return true;
+            }
+
+            if (!CarRentalService.TryGetOccupiedDateRanges(car.Id, new List<int>(), out List<RentalDateRange> ranges, out string error))
+            {
+                pickupPicker.IsDateUnavailable = date => true;
+                returnPicker.IsDateUnavailable = date => true;
+                feedbackLabel.ForeColor = Color.OrangeRed;
+                feedbackLabel.Text = "Could not load occupied dates: " + error;
+                return false;
+            }
+
+            int currentDuration = Math.Max(1, (returnPicker.Value.Date - pickupPicker.Value.Date).Days);
+            pickupPicker.IsDateUnavailable = date =>
+            {
+                DateTime candidateReturn = returnPicker.Value.Date > date.Date
+                    ? returnPicker.Value.Date
+                    : date.Date.AddDays(currentDuration);
+                return IsScheduleRangeOccupied(date, candidateReturn, ranges, cart, car.Id);
+            };
+            returnPicker.IsDateUnavailable = date =>
+                IsScheduleRangeOccupied(pickupPicker.Value, date, ranges, cart, car.Id);
+            return true;
+        }
+
         private void PopulateCarComboBox()
         {
             DateTime pickup = dtpResPickupDate.Value.Date;
@@ -801,6 +861,8 @@ namespace FinalsCode
             var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: false);
 
             BindCarComboBoxPreserveSelection(cmbResCar, availCars);
+            if (!RefreshBookingCalendarAvailability(cmbResCar, dtpResPickupDate, dtpResReturnDate, _resCart, lblResFeedback))
+                return;
 
             string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
             if (availCars.Count == 0)
@@ -824,6 +886,8 @@ namespace FinalsCode
             var availCars = CarRentalService.GetAvailableCarsForDates(pickup, returnDate, requireCurrentlyAvailable: true);
 
             BindCarComboBoxPreserveSelection(cmbWalkCar, availCars);
+            if (!RefreshBookingCalendarAvailability(cmbWalkCar, dtpWalkPickupDate, dtpWalkReturnDate, _walkCart, lblWalkFeedback))
+                return;
 
             string dateRange = pickup.ToString("MMM dd") + " – " + returnDate.ToString("MMM dd, yyyy");
             if (availCars.Count == 0)
@@ -843,8 +907,8 @@ namespace FinalsCode
         private void RecalculateBookingCost(
             ComboBox carCombo,
             NumericUpDown daysInput,
-            DateTimePicker pickupPicker,
-            DateTimePicker returnPicker,
+            AvailabilityDatePicker pickupPicker,
+            AvailabilityDatePicker returnPicker,
             Label vehicleLabel,
             Label scheduleLabel,
             Label totalLabel,
@@ -961,7 +1025,7 @@ namespace FinalsCode
                         return;
                     }
 
-                    bool overlaps = existing.PickupDate < due && existing.ReturnDate > pickup;
+                    bool overlaps = existing.PickupDate <= due && existing.ReturnDate >= pickup;
                     if (overlaps)
                     {
                         MessageBox.Show(
@@ -1021,12 +1085,14 @@ namespace FinalsCode
         {
             AddCarToCart(cmbResCar, dtpResPickupDate.Value, dtpResReturnDate.Value,
                 _resCart, gridResCart, lblResCartTitle, lblResFeedback, true);
+            RefreshBookingCalendarAvailability(cmbResCar, dtpResPickupDate, dtpResReturnDate, _resCart, lblResFeedback);
             RecalculateReservationCost();
         }
 
         private void btnResRemoveCar_Click(object sender, EventArgs e)
         {
             RemoveSelectedCartItem(_resCart, gridResCart, lblResCartTitle, lblResFeedback);
+            RefreshBookingCalendarAvailability(cmbResCar, dtpResPickupDate, dtpResReturnDate, _resCart, lblResFeedback);
             RecalculateReservationCost();
         }
 
@@ -1034,16 +1100,18 @@ namespace FinalsCode
         {
             AddCarToCart(cmbWalkCar, DateTime.Today, dtpWalkReturnDate.Value,
                 _walkCart, gridWalkCart, lblWalkCartTitle, lblWalkFeedback, false);
+            RefreshBookingCalendarAvailability(cmbWalkCar, dtpWalkPickupDate, dtpWalkReturnDate, _walkCart, lblWalkFeedback);
             RecalculateWalkInCost();
         }
 
         private void btnWalkRemoveCar_Click(object sender, EventArgs e)
         {
             RemoveSelectedCartItem(_walkCart, gridWalkCart, lblWalkCartTitle, lblWalkFeedback);
+            RefreshBookingCalendarAvailability(cmbWalkCar, dtpWalkPickupDate, dtpWalkReturnDate, _walkCart, lblWalkFeedback);
             RecalculateWalkInCost();
         }
 
-        private void SyncDatesFromPickup(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
+        private void SyncDatesFromPickup(AvailabilityDatePicker pickupPicker, AvailabilityDatePicker returnPicker, NumericUpDown daysInput)
         {
             if (_isUpdatingDates) return;
 
@@ -1073,7 +1141,7 @@ namespace FinalsCode
             }
         }
 
-        private void SyncDatesFromReturn(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
+        private void SyncDatesFromReturn(AvailabilityDatePicker pickupPicker, AvailabilityDatePicker returnPicker, NumericUpDown daysInput)
         {
             if (_isUpdatingDates) return;
 
@@ -1102,7 +1170,7 @@ namespace FinalsCode
             }
         }
 
-        private void SyncDatesFromDays(DateTimePicker pickupPicker, DateTimePicker returnPicker, NumericUpDown daysInput)
+        private void SyncDatesFromDays(AvailabilityDatePicker pickupPicker, AvailabilityDatePicker returnPicker, NumericUpDown daysInput)
         {
             if (_isUpdatingDates) return;
 
@@ -1121,6 +1189,7 @@ namespace FinalsCode
 
         private void cmbResCar_SelectedIndexChanged(object sender, EventArgs e)
         {
+            RefreshBookingCalendarAvailability(cmbResCar, dtpResPickupDate, dtpResReturnDate, _resCart, lblResFeedback);
             RecalculateReservationCost();
         }
 
@@ -1183,6 +1252,7 @@ namespace FinalsCode
 
         private void cmbWalkCar_SelectedIndexChanged(object sender, EventArgs e)
         {
+            RefreshBookingCalendarAvailability(cmbWalkCar, dtpWalkPickupDate, dtpWalkReturnDate, _walkCart, lblWalkFeedback);
             RecalculateWalkInCost();
         }
 
@@ -1211,8 +1281,8 @@ namespace FinalsCode
             TextBox notesBox,
             ComboBox pickupCombo,
             ComboBox paymentCombo,
-            DateTimePicker pickupPicker,
-            DateTimePicker returnPicker,
+            AvailabilityDatePicker pickupPicker,
+            AvailabilityDatePicker returnPicker,
             NumericUpDown daysInput)
         {
             nameBox.Clear();
@@ -2359,7 +2429,7 @@ namespace FinalsCode
                 {
                     if (plans[i].Rental.CarId != plans[j].Rental.CarId)
                         continue;
-                    if (plans[i].Pickup < plans[j].Return && plans[i].Return > plans[j].Pickup)
+                    if (plans[i].Pickup <= plans[j].Return && plans[i].Return >= plans[j].Pickup)
                     {
                         MessageBox.Show(
                             "Cannot apply overlapping dates to two clients of the same car.\n\n" +
@@ -2396,6 +2466,53 @@ namespace FinalsCode
 
             if (successCount > 0)
                 LoadAllData();
+        }
+
+        private bool TryGetRescheduleOccupiedRanges(
+            List<Rental> targets,
+            out List<(int CarId, RentalDateRange Range)> occupiedRanges)
+        {
+            occupiedRanges = new List<(int CarId, RentalDateRange Range)>();
+            var excludedRentalIds = new List<int>();
+            var carIds = new List<int>();
+            foreach (Rental rental in targets)
+            {
+                excludedRentalIds.Add(rental.RentalId);
+                if (!carIds.Contains(rental.CarId))
+                    carIds.Add(rental.CarId);
+            }
+
+            foreach (int carId in carIds)
+            {
+                if (!CarRentalService.TryGetOccupiedDateRanges(
+                    carId, excludedRentalIds, out List<RentalDateRange> ranges, out string error))
+                {
+                    MessageBox.Show(
+                        "Could not load occupied dates for rescheduling:\n" + error,
+                        "Availability Check Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return false;
+                }
+                foreach (RentalDateRange range in ranges)
+                    occupiedRanges.Add((carId, range));
+            }
+
+            return true;
+        }
+
+        private bool IsRescheduleRangeOccupied(
+            int carId,
+            DateTime pickup,
+            DateTime due,
+            List<(int CarId, RentalDateRange Range)> occupiedRanges)
+        {
+            foreach (var occupied in occupiedRanges)
+            {
+                if (occupied.CarId == carId &&
+                    occupied.Range.StartDate.Date <= due.Date &&
+                    occupied.Range.EndDate.Date >= pickup.Date)
+                    return true;
+            }
+            return false;
         }
 
         private bool ShowRescheduleDialog(
@@ -2438,7 +2555,7 @@ namespace FinalsCode
 
                 Label lblPickup = new Label { Text = "New pick-up date", Location = new Point(18, 116), AutoSize = true };
                 DateTime minPickup = currentPickup < DateTime.Today ? currentPickup : DateTime.Today;
-                DateTimePicker dtpPickup = new DateTimePicker
+                AvailabilityDatePicker dtpPickup = new AvailabilityDatePicker
                 {
                     Format = DateTimePickerFormat.Short,
                     Location = new Point(18, 136),
@@ -2448,7 +2565,7 @@ namespace FinalsCode
                 };
 
                 Label lblReturn = new Label { Text = "New return date", Location = new Point(210, 116), AutoSize = true };
-                DateTimePicker dtpReturn = new DateTimePicker
+                AvailabilityDatePicker dtpReturn = new AvailabilityDatePicker
                 {
                     Format = DateTimePickerFormat.Short,
                     Location = new Point(210, 136),
@@ -2463,6 +2580,35 @@ namespace FinalsCode
                     Location = new Point(18, 176),
                     Size = new Size(380, 40),
                     Checked = true
+                };
+
+                if (!TryGetRescheduleOccupiedRanges(targets, out List<(int CarId, RentalDateRange Range)> occupiedRanges))
+                    return false;
+
+                dtpPickup.IsDateUnavailable = date =>
+                {
+                    foreach (Rental rental in targets)
+                    {
+                        DateTime due = chkKeepDays.Checked
+                            ? date.Date.AddDays(Math.Max(1, rental.TotalDays))
+                            : dtpReturn.Value.Date;
+                        if (due <= date.Date) due = date.Date.AddDays(1);
+                        if (IsRescheduleRangeOccupied(rental.CarId, date, due, occupiedRanges))
+                            return true;
+                    }
+                    return false;
+                };
+                dtpReturn.IsDateUnavailable = date =>
+                {
+                    foreach (Rental rental in targets)
+                    {
+                        DateTime due = chkKeepDays.Checked
+                            ? dtpPickup.Value.Date.AddDays(Math.Max(1, rental.TotalDays))
+                            : date.Date;
+                        if (IsRescheduleRangeOccupied(rental.CarId, dtpPickup.Value, due, occupiedRanges))
+                            return true;
+                    }
+                    return false;
                 };
 
                 Label lblHint = new Label
@@ -2583,7 +2729,7 @@ namespace FinalsCode
 
                 Label lblReturn = new Label { Text = "New return date", Location = new Point(18, 124), AutoSize = true };
                 DateTime minReturn = earliestPickup.AddDays(1);
-                DateTimePicker dtpReturn = new DateTimePicker
+                AvailabilityDatePicker dtpReturn = new AvailabilityDatePicker
                 {
                     Format = DateTimePickerFormat.Short,
                     Location = new Point(18, 144),
@@ -2598,6 +2744,24 @@ namespace FinalsCode
                     Location = new Point(18, 180),
                     Size = new Size(380, 40),
                     Checked = true
+                };
+
+                if (!TryGetRescheduleOccupiedRanges(targets, out List<(int CarId, RentalDateRange Range)> occupiedRanges))
+                    return false;
+
+                dtpReturn.IsDateUnavailable = date =>
+                {
+                    foreach (Rental rental in targets)
+                    {
+                        DateTime due = chkShift.Checked
+                            ? rental.ReturnDate.Date.AddDays((date.Date - currentReturn.Date).Days)
+                            : date.Date;
+                        if (due <= rental.RentDate.Date)
+                            return true;
+                        if (IsRescheduleRangeOccupied(rental.CarId, rental.RentDate, due, occupiedRanges))
+                            return true;
+                    }
+                    return false;
                 };
 
                 Label lblHint = new Label
