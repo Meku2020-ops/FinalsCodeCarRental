@@ -176,6 +176,8 @@ namespace FinalsCode
             panelRentals = new Panel();
             gridRentals = new DataGridView();
             rentalsActionPanel = new Panel();
+            btnReschedulePickup = new Button();
+            btnRescheduleReturn = new Button();
             btnActivatePickup = new Button();
             btnReturnCar = new Button();
             lblRentalsNotice = new Label();
@@ -2271,7 +2273,7 @@ namespace FinalsCode
             gridRentals.Location = new Point(0, 56);
             gridRentals.MultiSelect = true;
             gridRentals.Name = "gridRentals";
-            gridRentals.ReadOnly = true;
+            gridRentals.ReadOnly = false;
             gridRentals.RowHeadersVisible = false;
             gridRentals.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridRentals.Size = new Size(857, 514);
@@ -2281,15 +2283,51 @@ namespace FinalsCode
             // rentalsActionPanel
             // 
             rentalsActionPanel.BackColor = Color.White;
+            rentalsActionPanel.Controls.Add(btnReschedulePickup);
+            rentalsActionPanel.Controls.Add(btnRescheduleReturn);
             rentalsActionPanel.Controls.Add(btnActivatePickup);
             rentalsActionPanel.Controls.Add(btnReturnCar);
             rentalsActionPanel.Controls.Add(lblRentalsNotice);
             rentalsActionPanel.Dock = DockStyle.Bottom;
-            rentalsActionPanel.Location = new Point(0, 570);
+            rentalsActionPanel.Location = new Point(0, 534);
             rentalsActionPanel.Name = "rentalsActionPanel";
             rentalsActionPanel.Padding = new Padding(14);
-            rentalsActionPanel.Size = new Size(857, 64);
+            rentalsActionPanel.Size = new Size(857, 100);
             rentalsActionPanel.TabIndex = 2;
+            // 
+            // btnReschedulePickup
+            // 
+            btnReschedulePickup.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            btnReschedulePickup.BackColor = Color.FromArgb(13, 148, 136);
+            btnReschedulePickup.Cursor = Cursors.Hand;
+            btnReschedulePickup.FlatAppearance.BorderSize = 0;
+            btnReschedulePickup.FlatStyle = FlatStyle.Flat;
+            btnReschedulePickup.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnReschedulePickup.ForeColor = Color.White;
+            btnReschedulePickup.Location = new Point(14, 50);
+            btnReschedulePickup.Name = "btnReschedulePickup";
+            btnReschedulePickup.Size = new Size(168, 40);
+            btnReschedulePickup.TabIndex = 3;
+            btnReschedulePickup.Text = "📅 Reschedule Pick-up";
+            btnReschedulePickup.UseVisualStyleBackColor = false;
+            btnReschedulePickup.Click += btnReschedulePickup_Click;
+            // 
+            // btnRescheduleReturn
+            // 
+            btnRescheduleReturn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            btnRescheduleReturn.BackColor = Color.FromArgb(8, 145, 178);
+            btnRescheduleReturn.Cursor = Cursors.Hand;
+            btnRescheduleReturn.FlatAppearance.BorderSize = 0;
+            btnRescheduleReturn.FlatStyle = FlatStyle.Flat;
+            btnRescheduleReturn.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnRescheduleReturn.ForeColor = Color.White;
+            btnRescheduleReturn.Location = new Point(190, 50);
+            btnRescheduleReturn.Name = "btnRescheduleReturn";
+            btnRescheduleReturn.Size = new Size(176, 40);
+            btnRescheduleReturn.TabIndex = 4;
+            btnRescheduleReturn.Text = "📆 Reschedule Return";
+            btnRescheduleReturn.UseVisualStyleBackColor = false;
+            btnRescheduleReturn.Click += btnRescheduleReturn_Click;
             // 
             // btnActivatePickup
             // 
@@ -2298,11 +2336,11 @@ namespace FinalsCode
             btnActivatePickup.Cursor = Cursors.Hand;
             btnActivatePickup.FlatAppearance.BorderSize = 0;
             btnActivatePickup.FlatStyle = FlatStyle.Flat;
-            btnActivatePickup.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            btnActivatePickup.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             btnActivatePickup.ForeColor = Color.White;
-            btnActivatePickup.Location = new Point(394, 12);
+            btnActivatePickup.Location = new Point(374, 50);
             btnActivatePickup.Name = "btnActivatePickup";
-            btnActivatePickup.Size = new Size(236, 40);
+            btnActivatePickup.Size = new Size(248, 40);
             btnActivatePickup.TabIndex = 2;
             btnActivatePickup.Text = "✅ Confirm Pickup / Activate";
             btnActivatePickup.UseVisualStyleBackColor = false;
@@ -2315,11 +2353,11 @@ namespace FinalsCode
             btnReturnCar.Cursor = Cursors.Hand;
             btnReturnCar.FlatAppearance.BorderSize = 0;
             btnReturnCar.FlatStyle = FlatStyle.Flat;
-            btnReturnCar.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            btnReturnCar.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             btnReturnCar.ForeColor = Color.White;
-            btnReturnCar.Location = new Point(640, 12);
+            btnReturnCar.Location = new Point(630, 50);
             btnReturnCar.Name = "btnReturnCar";
-            btnReturnCar.Size = new Size(200, 40);
+            btnReturnCar.Size = new Size(210, 40);
             btnReturnCar.TabIndex = 1;
             btnReturnCar.Text = "🔑 Process Return / Check-In";
             btnReturnCar.UseVisualStyleBackColor = false;
@@ -2331,11 +2369,11 @@ namespace FinalsCode
             lblRentalsNotice.Font = new Font("Segoe UI", 9F);
             lblRentalsNotice.ForeColor = Color.FromArgb(100, 116, 139);
             lblRentalsNotice.Location = new Point(14, 16);
-            lblRentalsNotice.MaximumSize = new Size(370, 0);
+            lblRentalsNotice.MaximumSize = new Size(820, 0);
             lblRentalsNotice.Name = "lblRentalsNotice";
-            lblRentalsNotice.Size = new Size(360, 30);
+            lblRentalsNotice.Size = new Size(700, 15);
             lblRentalsNotice.TabIndex = 0;
-            lblRentalsNotice.Text = "💡 Select rows to process returns (Overdue adds hourly penalty), or confirm pickup for Reserved bookings.";
+            lblRentalsNotice.Text = "💡 Check rows to select. Pick-up/return reschedule is blocked if the same car already has another client's overlapping dates.";
             // 
             // rentalsHeaderPanel
             // 
@@ -2697,6 +2735,8 @@ namespace FinalsCode
         private Label lblPenaltyRate;
         private Button btnViewRentalIds;
         private Label lblRentalsTitle;
+        private Button btnReschedulePickup;
+        private Button btnRescheduleReturn;
         private Button btnActivatePickup;
         private Button btnReturnCar;
         private Panel rentalsActionPanel;

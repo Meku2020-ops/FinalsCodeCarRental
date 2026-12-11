@@ -365,6 +365,157 @@ WHERE CarId = @CarId
             }
         }
 
+        public static string DescribeDateConflict(int carId, DateTime pickupDate, DateTime returnDate, int excludeRentalId = 0)
+        {
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    return DescribeDateConflict(con, null, carId, pickupDate, returnDate, excludeRentalId);
+                }
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        public static string DescribeDateConflict(SqlConnection con, SqlTransaction? tx, int carId, DateTime pickupDate, DateTime returnDate, int excludeRentalId = 0)
+        {
+            string sql = @"
+SELECT r.RentalId, r.CustomerName, r.RentDate, r.ReturnDate, r.Status
+FROM Rentals r
+WHERE r.CarId = @CarId
+  AND r.Status IN ('Active', 'Overdue', 'Reserved')
+  AND r.RentalId <> @ExcludeId
+  AND r.RentDate < @ReturnDate
+  AND r.ReturnDate > @PickupDate
+ORDER BY r.RentDate ASC, r.RentalId ASC";
+
+            var lines = new List<string>();
+            using (SqlCommand cmd = new SqlCommand(sql, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@CarId", carId);
+                cmd.Parameters.AddWithValue("@ExcludeId", excludeRentalId);
+                cmd.Parameters.AddWithValue("@PickupDate", pickupDate.Date);
+                cmd.Parameters.AddWithValue("@ReturnDate", returnDate.Date);
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        lines.Add("#" + Convert.ToInt32(reader["RentalId"]) + " " +
+                                  reader["CustomerName"] + " [" + reader["Status"] + "] " +
+                                  Convert.ToDateTime(reader["RentDate"]).ToString("yyyy-MM-dd") + " → " +
+                                  Convert.ToDateTime(reader["ReturnDate"]).ToString("yyyy-MM-dd"));
+                    }
+                }
+            }
+
+            if (lines.Count == 0)
+                return "This vehicle already has another client booked on overlapping dates.";
+
+            return "Same vehicle is already scheduled for another client:\n• " + string.Join("\n• ", lines);
+        }
+
+        public static bool RescheduleRental(int rentalId, DateTime newPickup, DateTime newReturn, out string message)
+        {
+            message = "";
+            DateTime pickup = newPickup.Date;
+            DateTime due = newReturn.Date;
+            int days = (due - pickup).Days;
+
+            if (days < 1)
+            {
+                message = "Return date must be at least 1 day after the pick-up date.";
+                return false;
+            }
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                {
+                    int carId = 0;
+                    string status = "";
+                    string customerName = "";
+                    string carName = "";
+                    decimal dailyRate = 0;
+                    DateTime oldPickup = pickup;
+                    DateTime oldReturn = due;
+
+                    using (SqlCommand getCmd = new SqlCommand(@"
+SELECT r.CarId, r.Status, r.CustomerName, r.RentDate, r.ReturnDate,
+       c.Brand + ' ' + c.Model AS CarName, c.DailyRate
+FROM Rentals r
+INNER JOIN Cars c ON r.CarId = c.CarId
+WHERE r.RentalId = @RentalId", con))
+                    {
+                        getCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        using (SqlDataReader reader = getCmd.ExecuteReader())
+                        {
+                            if (!reader.Read())
+                            {
+                                message = "Rental #" + rentalId + " not found.";
+                                return false;
+                            }
+
+                            carId = Convert.ToInt32(reader["CarId"]);
+                            status = reader["Status"].ToString()!;
+                            customerName = reader["CustomerName"].ToString()!;
+                            carName = reader["CarName"].ToString()!;
+                            dailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                            oldPickup = Convert.ToDateTime(reader["RentDate"]);
+                            oldReturn = Convert.ToDateTime(reader["ReturnDate"]);
+                        }
+                    }
+
+                    if (status == "Returned")
+                    {
+                        message = "Returned rentals cannot be rescheduled.";
+                        return false;
+                    }
+
+                    if (pickup < DateTime.Today && pickup != oldPickup.Date)
+                    {
+                        message = "New pick-up date cannot be in the past.";
+                        return false;
+                    }
+
+                    if (HasDateConflict(con, carId, pickup, due, rentalId))
+                    {
+                        message = "Cannot reschedule " + customerName + " on '" + carName +
+                                  "' for " + pickup.ToString("yyyy-MM-dd") + " → " + due.ToString("yyyy-MM-dd") +
+                                  ".\n\n" + DescribeDateConflict(con, null, carId, pickup, due, rentalId);
+                        return false;
+                    }
+
+                    decimal totalCost = dailyRate * days;
+                    using (SqlCommand updateCmd = new SqlCommand(@"
+UPDATE Rentals
+SET RentDate = @Pickup, ReturnDate = @Return, TotalDays = @Days, TotalCost = @Cost
+WHERE RentalId = @RentalId", con))
+                    {
+                        updateCmd.Parameters.AddWithValue("@Pickup", pickup);
+                        updateCmd.Parameters.AddWithValue("@Return", due);
+                        updateCmd.Parameters.AddWithValue("@Days", days);
+                        updateCmd.Parameters.AddWithValue("@Cost", totalCost);
+                        updateCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        updateCmd.ExecuteNonQuery();
+                    }
+
+                    message = "Rental #" + rentalId + " (" + customerName + ", " + carName + ") rescheduled from " +
+                              oldPickup.ToString("yyyy-MM-dd") + " → " + oldReturn.ToString("yyyy-MM-dd") +
+                              " to " + pickup.ToString("yyyy-MM-dd") + " → " + due.ToString("yyyy-MM-dd") +
+                              " (" + days + " day/s, ₱" + totalCost.ToString("F2") + ").";
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                message = ex.Message;
+                return false;
+            }
+        }
+
         // Checks availability of a car for a given date range before adding it to a multi-car list
         public static bool IsCarFreeForDates(int carId, DateTime pickupDate, DateTime returnDate, out string message)
         {

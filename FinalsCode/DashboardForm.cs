@@ -149,6 +149,20 @@ namespace FinalsCode
 
             StyleGrid(gridRentals);
             gridRentals.Columns.Clear();
+            gridRentals.ReadOnly = false;
+            gridRentals.MultiSelect = true;
+            var selectCol = new DataGridViewCheckBoxColumn
+            {
+                Name = "Select",
+                HeaderText = "✔",
+                Width = 36,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                Frozen = true,
+                TrueValue = true,
+                FalseValue = false,
+                ThreeState = false
+            };
+            gridRentals.Columns.Add(selectCol);
             gridRentals.Columns.Add("RentalId", "Rental #");
             gridRentals.Columns.Add("Customer", "Customer Name");
             gridRentals.Columns.Add("Phone", "Phone");
@@ -163,6 +177,12 @@ namespace FinalsCode
             gridRentals.Columns.Add("PaymentMethod", "Payment");
             gridRentals.Columns.Add("IdPhotos", "ID Photos");
             gridRentals.Columns.Add("Status", "Status");
+            foreach (DataGridViewColumn col in gridRentals.Columns)
+            {
+                col.ReadOnly = col.Name != "Select";
+            }
+            gridRentals.CurrentCellDirtyStateChanged += gridRentals_CurrentCellDirtyStateChanged;
+            gridRentals.ColumnHeaderMouseClick += gridRentals_ColumnHeaderMouseClick;
 
             SetupCartGrid(gridResCart);
             SetupCartGrid(gridWalkCart);
@@ -711,6 +731,7 @@ namespace FinalsCode
                 }
 
                 int idx = gridRentals.Rows.Add(
+                    false,
                     "#" + r.RentalId,
                     r.CustomerName,
                     r.CustomerPhone,
@@ -1919,14 +1940,73 @@ namespace FinalsCode
             }
         }
 
+        private static bool IsRentalRowChecked(DataGridViewRow row)
+        {
+            if (row.Cells["Select"].Value is bool flag)
+                return flag;
+            object? value = row.Cells["Select"].Value;
+            if (value == null || value == DBNull.Value)
+                return false;
+            return Convert.ToBoolean(value);
+        }
+
+        private List<DataGridViewRow> GetCheckedRentalRows(bool fallbackToSelected = true)
+        {
+            var rows = new List<DataGridViewRow>();
+            foreach (DataGridViewRow row in gridRentals.Rows)
+            {
+                if (!row.IsNewRow && IsRentalRowChecked(row))
+                    rows.Add(row);
+            }
+
+            if (rows.Count == 0 && fallbackToSelected)
+            {
+                foreach (DataGridViewRow row in gridRentals.SelectedRows)
+                    rows.Add(row);
+            }
+
+            return rows;
+        }
+
+        private void gridRentals_CurrentCellDirtyStateChanged(object? sender, EventArgs e)
+        {
+            if (gridRentals.IsCurrentCellDirty && gridRentals.CurrentCell is DataGridViewCheckBoxCell)
+            {
+                gridRentals.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        }
+
+        private void gridRentals_ColumnHeaderMouseClick(object? sender, DataGridViewCellMouseEventArgs e)
+        {
+            if (e.ColumnIndex < 0 || gridRentals.Columns[e.ColumnIndex].Name != "Select")
+                return;
+
+            bool anyUnchecked = false;
+            foreach (DataGridViewRow row in gridRentals.Rows)
+            {
+                if (!row.IsNewRow && !IsRentalRowChecked(row))
+                {
+                    anyUnchecked = true;
+                    break;
+                }
+            }
+
+            foreach (DataGridViewRow row in gridRentals.Rows)
+            {
+                if (!row.IsNewRow)
+                    row.Cells["Select"].Value = anyUnchecked;
+            }
+        }
+
         private void btnApplyPenalty_Click(object sender, EventArgs e)
         {
             decimal hourlyRate = numPenaltyRate.Value;
             var targetIds = new List<int>();
+            var checkedRows = GetCheckedRentalRows(fallbackToSelected: true);
 
-            if (gridRentals.SelectedRows.Count > 0)
+            if (checkedRows.Count > 0)
             {
-                foreach (DataGridViewRow row in gridRentals.SelectedRows)
+                foreach (DataGridViewRow row in checkedRows)
                 {
                     string status = row.Cells["Status"].Value?.ToString() ?? "";
                     if (status != "Active" && status != "Overdue") continue;
@@ -1998,16 +2078,17 @@ namespace FinalsCode
 
         private void btnReturnCar_Click(object sender, EventArgs e)
         {
-            if (gridRentals.SelectedRows.Count == 0)
+            var selectedRows = GetCheckedRentalRows();
+            if (selectedRows.Count == 0)
             {
-                MessageBox.Show("Please select one or more Active or Overdue rental rows to process the return.", "Selection Required",
+                MessageBox.Show("Please check one or more Active or Overdue rental rows to process the return.", "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             // Collect all selected unreturned (Active or Overdue) rental IDs
             var activeIds = new List<int>();
-            foreach (DataGridViewRow row in gridRentals.SelectedRows)
+            foreach (DataGridViewRow row in selectedRows)
             {
                 string status = row.Cells["Status"].Value?.ToString() ?? "";
                 if (status != "Active" && status != "Overdue") continue;
@@ -2021,7 +2102,7 @@ namespace FinalsCode
 
             if (activeIds.Count == 0)
             {
-                string firstStatus = gridRentals.SelectedRows[0].Cells["Status"].Value?.ToString() ?? "";
+                string firstStatus = selectedRows[0].Cells["Status"].Value?.ToString() ?? "";
                 MessageBox.Show(
                     "Process Return is for Active or Overdue rentals only.\n\n" +
                     "Selected row status: " + firstStatus + "\n\n" +
@@ -2075,10 +2156,11 @@ namespace FinalsCode
         // Staff activates one or more selected Reserved bookings (picked up), or assigns Returned cars to next Reserved client
         private void btnActivatePickup_Click(object sender, EventArgs e)
         {
-            if (gridRentals.SelectedRows.Count == 0)
+            var selectedRows = GetCheckedRentalRows();
+            if (selectedRows.Count == 0)
             {
                 MessageBox.Show(
-                    "Please select one or more Reserved bookings (to mark picked up / Active), or Returned rentals (to assign to the next Reserved client).",
+                    "Please check one or more Reserved bookings (to mark picked up / Active), or Returned rentals (to assign to the next Reserved client).",
                     "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -2088,7 +2170,7 @@ namespace FinalsCode
             var returnedIds = new List<int>();
             int activeSelectedCount = 0;
 
-            foreach (DataGridViewRow row in gridRentals.SelectedRows)
+            foreach (DataGridViewRow row in selectedRows)
             {
                 string status = row.Cells["Status"].Value?.ToString() ?? "";
                 string rawId = row.Cells["RentalId"].Value?.ToString() ?? "";
@@ -2183,22 +2265,398 @@ namespace FinalsCode
 
         private void gridRentals_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex >= 0)
+            if (e.RowIndex >= 0 && (e.ColumnIndex < 0 || gridRentals.Columns[e.ColumnIndex].Name != "Select"))
             {
                 ShowSelectedRentalIdPhotos();
             }
         }
 
+        private List<Rental> GetRescheduleTargets(string actionLabel)
+        {
+            var selectedRows = GetCheckedRentalRows();
+            var targets = new List<Rental>();
+            foreach (DataGridViewRow row in selectedRows)
+            {
+                Rental? rental = row.Tag as Rental;
+                if (rental == null) continue;
+                if (rental.Status == "Returned") continue;
+                targets.Add(rental);
+            }
+
+            if (targets.Count == 0)
+            {
+                MessageBox.Show(
+                    "Check one or more Active, Overdue, or Reserved rentals to " + actionLabel + ".\nReturned contracts cannot be moved.",
+                    "Selection Required",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+
+            return targets;
+        }
+
+        private void btnReschedulePickup_Click(object sender, EventArgs e)
+        {
+            var targets = GetRescheduleTargets("reschedule pick-up");
+            if (targets.Count == 0) return;
+
+            DateTime currentPickup = targets[0].RentDate.Date;
+            DateTime currentReturn = targets[0].ReturnDate.Date;
+            if (!ShowRescheduleDialog(targets, currentPickup, currentReturn, out DateTime newPickup, out DateTime newReturn, out bool keepDuration))
+                return;
+
+            var plans = new List<(Rental Rental, DateTime Pickup, DateTime Return)>();
+            foreach (Rental rental in targets)
+            {
+                DateTime pickup = newPickup;
+                DateTime due = keepDuration
+                    ? pickup.AddDays(Math.Max(1, rental.TotalDays))
+                    : newReturn;
+                plans.Add((rental, pickup, due));
+            }
+
+            ApplyReschedulePlans(plans);
+        }
+
+        private void btnRescheduleReturn_Click(object sender, EventArgs e)
+        {
+            var targets = GetRescheduleTargets("reschedule the return date");
+            if (targets.Count == 0) return;
+
+            DateTime currentReturn = targets[0].ReturnDate.Date;
+            if (!ShowRescheduleReturnDialog(targets, currentReturn, out DateTime newReturn, out bool shiftByDelta))
+                return;
+
+            int deltaDays = (newReturn.Date - currentReturn.Date).Days;
+            var plans = new List<(Rental Rental, DateTime Pickup, DateTime Return)>();
+            foreach (Rental rental in targets)
+            {
+                DateTime pickup = rental.RentDate.Date;
+                DateTime due = shiftByDelta
+                    ? rental.ReturnDate.Date.AddDays(deltaDays)
+                    : newReturn.Date;
+
+                if (due <= pickup)
+                {
+                    MessageBox.Show(
+                        "Return date must stay after pick-up for " + rental.CustomerName +
+                        " (pick-up " + pickup.ToString("yyyy-MM-dd") + ").",
+                        "Invalid Return Date",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                plans.Add((rental, pickup, due));
+            }
+
+            ApplyReschedulePlans(plans);
+        }
+
+        private void ApplyReschedulePlans(List<(Rental Rental, DateTime Pickup, DateTime Return)> plans)
+        {
+            for (int i = 0; i < plans.Count; i++)
+            {
+                for (int j = i + 1; j < plans.Count; j++)
+                {
+                    if (plans[i].Rental.CarId != plans[j].Rental.CarId)
+                        continue;
+                    if (plans[i].Pickup < plans[j].Return && plans[i].Return > plans[j].Pickup)
+                    {
+                        MessageBox.Show(
+                            "Cannot apply overlapping dates to two clients of the same car.\n\n" +
+                            plans[i].Rental.CustomerName + " and " + plans[j].Rental.CustomerName +
+                            " are both on '" + plans[i].Rental.CarName + "'.\n\n" +
+                            "Reschedule them one at a time, or pick non-overlapping dates.",
+                            "Same-Car Schedule Conflict",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                }
+            }
+
+            int successCount = 0;
+            string summary = "";
+            foreach (var plan in plans)
+            {
+                string msg;
+                if (CarRentalService.RescheduleRental(plan.Rental.RentalId, plan.Pickup, plan.Return, out msg))
+                {
+                    successCount++;
+                    summary += "✔ " + msg + "\n";
+                }
+                else
+                {
+                    summary += "⚠ #" + plan.Rental.RentalId + ": " + msg + "\n";
+                }
+            }
+
+            MessageBox.Show(summary.TrimEnd(),
+                "Reschedule Result (" + successCount + "/" + plans.Count + ")",
+                MessageBoxButtons.OK,
+                successCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (successCount > 0)
+                LoadAllData();
+        }
+
+        private bool ShowRescheduleDialog(
+            List<Rental> targets,
+            DateTime currentPickup,
+            DateTime currentReturn,
+            out DateTime newPickup,
+            out DateTime newReturn,
+            out bool keepDuration)
+        {
+            newPickup = currentPickup;
+            newReturn = currentReturn;
+            keepDuration = true;
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "Reschedule Pick-up";
+                dialog.Size = new Size(430, 360);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.BackColor = Color.White;
+
+                string names = "";
+                foreach (Rental r in targets)
+                {
+                    if (names.Length > 0) names += "\n";
+                    names += "• #" + r.RentalId + " " + r.CustomerName + " — " + r.CarName +
+                             " (" + r.RentDate.ToString("yyyy-MM-dd") + " → " + r.ReturnDate.ToString("yyyy-MM-dd") + ")";
+                }
+
+                Label lblInfo = new Label
+                {
+                    Text = "Moving pick-up for " + targets.Count + " booking(s). Same-car dates cannot overlap another client.\n" + names,
+                    Location = new Point(18, 16),
+                    Size = new Size(380, 90),
+                    Font = new Font("Segoe UI", 8.5F)
+                };
+
+                Label lblPickup = new Label { Text = "New pick-up date", Location = new Point(18, 116), AutoSize = true };
+                DateTime minPickup = currentPickup < DateTime.Today ? currentPickup : DateTime.Today;
+                DateTimePicker dtpPickup = new DateTimePicker
+                {
+                    Format = DateTimePickerFormat.Short,
+                    Location = new Point(18, 136),
+                    Size = new Size(160, 24),
+                    MinDate = minPickup,
+                    Value = currentPickup
+                };
+
+                Label lblReturn = new Label { Text = "New return date", Location = new Point(210, 116), AutoSize = true };
+                DateTimePicker dtpReturn = new DateTimePicker
+                {
+                    Format = DateTimePickerFormat.Short,
+                    Location = new Point(210, 136),
+                    Size = new Size(160, 24),
+                    MinDate = dtpPickup.Value.Date.AddDays(1),
+                    Value = currentReturn <= dtpPickup.Value.Date ? dtpPickup.Value.Date.AddDays(1) : currentReturn
+                };
+
+                CheckBox chkKeepDays = new CheckBox
+                {
+                    Text = "Keep each booking's original duration (shift return with pick-up)",
+                    Location = new Point(18, 176),
+                    Size = new Size(380, 40),
+                    Checked = true
+                };
+
+                Label lblHint = new Label
+                {
+                    Text = "If two checked rows share the same car, they must not land on overlapping dates.",
+                    Location = new Point(18, 220),
+                    Size = new Size(380, 34),
+                    ForeColor = Color.FromArgb(100, 116, 139)
+                };
+
+                bool syncing = false;
+                void SyncReturnFromPickup()
+                {
+                    if (syncing) return;
+                    syncing = true;
+                    try
+                    {
+                        DateTime pickup = dtpPickup.Value.Date;
+                        dtpReturn.MinDate = pickup.AddDays(1);
+                        if (chkKeepDays.Checked)
+                        {
+                            int days = Math.Max(1, (currentReturn.Date - currentPickup.Date).Days);
+                            dtpReturn.Value = pickup.AddDays(days);
+                        }
+                        else if (dtpReturn.Value.Date <= pickup)
+                        {
+                            dtpReturn.Value = pickup.AddDays(1);
+                        }
+                    }
+                    finally
+                    {
+                        syncing = false;
+                    }
+                }
+
+                dtpPickup.ValueChanged += (s, ev) => SyncReturnFromPickup();
+                chkKeepDays.CheckedChanged += (s, ev) => SyncReturnFromPickup();
+                SyncReturnFromPickup();
+
+                Button btnOk = new Button
+                {
+                    Text = "Save Schedule",
+                    DialogResult = DialogResult.OK,
+                    Location = new Point(210, 268),
+                    Size = new Size(160, 36),
+                    BackColor = Color.FromArgb(13, 148, 136),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat
+                };
+                btnOk.FlatAppearance.BorderSize = 0;
+                Button btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    DialogResult = DialogResult.Cancel,
+                    Location = new Point(18, 268),
+                    Size = new Size(120, 36)
+                };
+
+                dialog.Controls.Add(lblInfo);
+                dialog.Controls.Add(lblPickup);
+                dialog.Controls.Add(dtpPickup);
+                dialog.Controls.Add(lblReturn);
+                dialog.Controls.Add(dtpReturn);
+                dialog.Controls.Add(chkKeepDays);
+                dialog.Controls.Add(lblHint);
+                dialog.Controls.Add(btnOk);
+                dialog.Controls.Add(btnCancel);
+                dialog.AcceptButton = btnOk;
+                dialog.CancelButton = btnCancel;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return false;
+
+                newPickup = dtpPickup.Value.Date;
+                newReturn = dtpReturn.Value.Date;
+                keepDuration = chkKeepDays.Checked;
+                return true;
+            }
+        }
+
+        private bool ShowRescheduleReturnDialog(
+            List<Rental> targets,
+            DateTime currentReturn,
+            out DateTime newReturn,
+            out bool shiftByDelta)
+        {
+            newReturn = currentReturn;
+            shiftByDelta = true;
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "Reschedule Return Date";
+                dialog.Size = new Size(430, 340);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.BackColor = Color.White;
+
+                string names = "";
+                DateTime earliestPickup = targets[0].RentDate.Date;
+                foreach (Rental r in targets)
+                {
+                    if (names.Length > 0) names += "\n";
+                    names += "• #" + r.RentalId + " " + r.CustomerName + " — " + r.CarName +
+                             " (pick-up " + r.RentDate.ToString("yyyy-MM-dd") + ", return " + r.ReturnDate.ToString("yyyy-MM-dd") + ")";
+                    if (r.RentDate.Date < earliestPickup)
+                        earliestPickup = r.RentDate.Date;
+                }
+
+                Label lblInfo = new Label
+                {
+                    Text = "Changing return date for " + targets.Count + " booking(s). Pick-up stays the same. Same-car dates cannot overlap another client.\n" + names,
+                    Location = new Point(18, 16),
+                    Size = new Size(380, 100),
+                    Font = new Font("Segoe UI", 8.5F)
+                };
+
+                Label lblReturn = new Label { Text = "New return date", Location = new Point(18, 124), AutoSize = true };
+                DateTime minReturn = earliestPickup.AddDays(1);
+                DateTimePicker dtpReturn = new DateTimePicker
+                {
+                    Format = DateTimePickerFormat.Short,
+                    Location = new Point(18, 144),
+                    Size = new Size(180, 24),
+                    MinDate = minReturn,
+                    Value = currentReturn < minReturn ? minReturn : currentReturn
+                };
+
+                CheckBox chkShift = new CheckBox
+                {
+                    Text = "Shift each booking's return by the same number of days (keeps their own pick-up)",
+                    Location = new Point(18, 180),
+                    Size = new Size(380, 40),
+                    Checked = true
+                };
+
+                Label lblHint = new Label
+                {
+                    Text = "Extending a return is blocked if another client already reserved the same car on those dates.",
+                    Location = new Point(18, 222),
+                    Size = new Size(380, 34),
+                    ForeColor = Color.FromArgb(100, 116, 139)
+                };
+
+                Button btnOk = new Button
+                {
+                    Text = "Save Return Date",
+                    DialogResult = DialogResult.OK,
+                    Location = new Point(210, 260),
+                    Size = new Size(160, 36),
+                    BackColor = Color.FromArgb(8, 145, 178),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat
+                };
+                btnOk.FlatAppearance.BorderSize = 0;
+                Button btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    DialogResult = DialogResult.Cancel,
+                    Location = new Point(18, 260),
+                    Size = new Size(120, 36)
+                };
+
+                dialog.Controls.Add(lblInfo);
+                dialog.Controls.Add(lblReturn);
+                dialog.Controls.Add(dtpReturn);
+                dialog.Controls.Add(chkShift);
+                dialog.Controls.Add(lblHint);
+                dialog.Controls.Add(btnOk);
+                dialog.Controls.Add(btnCancel);
+                dialog.AcceptButton = btnOk;
+                dialog.CancelButton = btnCancel;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return false;
+
+                newReturn = dtpReturn.Value.Date;
+                shiftByDelta = chkShift.Checked;
+                return true;
+            }
+        }
+
         private void ShowSelectedRentalIdPhotos()
         {
-            if (gridRentals.SelectedRows.Count == 0)
+            var selectedRows = GetCheckedRentalRows();
+            if (selectedRows.Count == 0)
             {
-                MessageBox.Show("Please select a rental row first to view the customer's ID pictures.",
+                MessageBox.Show("Please check a rental row first to view the customer's ID pictures.",
                     "Selection Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            Rental? selectedRental = gridRentals.SelectedRows[0].Tag as Rental;
+            Rental? selectedRental = selectedRows[0].Tag as Rental;
             if (selectedRental == null)
             {
                 MessageBox.Show("Could not load details for the selected rental.",
