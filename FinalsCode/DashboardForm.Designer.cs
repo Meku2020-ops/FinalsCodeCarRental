@@ -162,6 +162,7 @@ namespace FinalsCode
             lblFleetTitle = new Label();
             addCarBox = new Panel();
             btnAddCar = new Button();
+            btnRemoveCar = new Button();
             lblAddRate = new Label();
             numAddRate = new NumericUpDown();
             lblAddSeaters = new Label();
@@ -2096,6 +2097,7 @@ namespace FinalsCode
             // addCarBox
             // 
             addCarBox.BackColor = Color.White;
+            addCarBox.Controls.Add(btnRemoveCar);
             addCarBox.Controls.Add(btnAddCar);
             addCarBox.Controls.Add(lblAddRate);
             addCarBox.Controls.Add(numAddRate);
@@ -2131,7 +2133,23 @@ namespace FinalsCode
             btnAddCar.Text = "➕ Register Vehicle";
             btnAddCar.UseVisualStyleBackColor = false;
             btnAddCar.Click += btnAddCar_Click;
-            // 
+            //
+            // btnRemoveCar
+            //
+            btnRemoveCar.BackColor = Color.FromArgb(220, 38, 38);
+            btnRemoveCar.Cursor = Cursors.Hand;
+            btnRemoveCar.FlatAppearance.BorderSize = 0;
+            btnRemoveCar.FlatStyle = FlatStyle.Flat;
+            btnRemoveCar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            btnRemoveCar.ForeColor = Color.White;
+            btnRemoveCar.Location = new Point(16, 520);
+            btnRemoveCar.Name = "btnRemoveCar";
+            btnRemoveCar.Size = new Size(275, 42);
+            btnRemoveCar.TabIndex = 9;
+            btnRemoveCar.Text = "Remove Selected Vehicle";
+            btnRemoveCar.UseVisualStyleBackColor = false;
+            btnRemoveCar.Click += btnRemoveCar_Click;
+            //
             // lblAddRate
             // 
             lblAddRate.AutoSize = true;
@@ -2709,6 +2727,7 @@ namespace FinalsCode
         private NumericUpDown numAddSeaters;
         private Label lblAddSeaters;
         private Button btnAddCar;
+        private Button btnRemoveCar;
         private Panel panelRentals;
         private Panel rentalsHeaderPanel;
         private Button btnApplyPenalty;

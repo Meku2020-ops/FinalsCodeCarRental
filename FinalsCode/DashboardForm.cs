@@ -748,6 +748,11 @@ namespace FinalsCode
                     r.Status
                 );
                 gridRentals.Rows[idx].Tag = r;
+                if (r.RescheduleFee > 0)
+                {
+                    gridRentals.Rows[idx].Cells["Cost"].ToolTipText =
+                        "Total includes ₱" + r.RescheduleFee.ToString("F2") + " in reschedule fees.";
+                }
 
                 if (r.Status == "Overdue")
                 {
@@ -2010,6 +2015,38 @@ namespace FinalsCode
             }
         }
 
+        private void btnRemoveCar_Click(object sender, EventArgs e)
+        {
+            if (gridFleet.SelectedRows.Count == 0 || gridFleet.SelectedRows[0].Tag is not Car car)
+            {
+                MessageBox.Show("Select a vehicle in the Fleet Inventory table first.",
+                    "Selection Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            DialogResult confirmation = MessageBox.Show(
+                "Remove " + car.Brand + " " + car.Model + " (" + car.PlateNumber + ") from the active inventory?\n\n" +
+                "Vehicles with an active, overdue, or reserved rental cannot be removed. Past rental records will be preserved.",
+                "Confirm Vehicle Removal",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (confirmation != DialogResult.Yes)
+                return;
+
+            if (!CarRentalService.RemoveCarFromInventory(car.Id, out string error))
+            {
+                MessageBox.Show(error, "Vehicle Not Removed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (_editingCarId == car.Id)
+                ResetFleetFormToAddMode();
+
+            MessageBox.Show(car.Brand + " " + car.Model + " was removed from the active inventory. Rental history was preserved.",
+                "Vehicle Removed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LoadAllData();
+        }
+
         private static bool IsRentalRowChecked(DataGridViewRow row)
         {
             if (row.Cells["Select"].Value is bool flag)
@@ -2496,7 +2533,7 @@ namespace FinalsCode
             using (Form dialog = new Form())
             {
                 dialog.Text = "Reschedule Pick-up";
-                dialog.Size = new Size(430, 360);
+                dialog.Size = new Size(430, 400);
                 dialog.StartPosition = FormStartPosition.CenterParent;
                 dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dialog.MaximizeBox = false;
@@ -2581,9 +2618,32 @@ namespace FinalsCode
                 {
                     Text = "If two checked rows share the same car, they must not land on overlapping dates.",
                     Location = new Point(18, 220),
-                    Size = new Size(380, 34),
+                    Size = new Size(380, 20),
                     ForeColor = Color.FromArgb(100, 116, 139)
                 };
+
+                Label lblFee = new Label
+                {
+                    Location = new Point(18, 242),
+                    Size = new Size(380, 48),
+                    ForeColor = Color.FromArgb(100, 116, 139)
+                };
+
+                void UpdateRescheduleFeeHint()
+                {
+                    int feeCount = 0;
+                    foreach (Rental rental in targets)
+                    {
+                        if (Math.Abs((dtpPickup.Value.Date - rental.RentDate.Date).Days) > 1)
+                            feeCount++;
+                    }
+
+                    decimal totalFee = feeCount * CarRentalService.RescheduleFeeAmount;
+                    lblFee.Text = feeCount == 0
+                        ? "No reschedule fee: all pickup changes are 1 day or less."
+                        : feeCount + " booking(s) incur a total fee of ₱" + totalFee.ToString("F2") +
+                          " (₱" + CarRentalService.RescheduleFeeAmount.ToString("F2") + " each).";
+                }
 
                 bool syncing = false;
                 void SyncReturnFromPickup()
@@ -2611,14 +2671,16 @@ namespace FinalsCode
                 }
 
                 dtpPickup.ValueChanged += (s, ev) => SyncReturnFromPickup();
+                dtpPickup.ValueChanged += (s, ev) => UpdateRescheduleFeeHint();
                 chkKeepDays.CheckedChanged += (s, ev) => SyncReturnFromPickup();
                 SyncReturnFromPickup();
+                UpdateRescheduleFeeHint();
 
                 Button btnOk = new Button
                 {
                     Text = "Save Schedule",
                     DialogResult = DialogResult.OK,
-                    Location = new Point(210, 268),
+                    Location = new Point(210, 300),
                     Size = new Size(160, 36),
                     BackColor = Color.FromArgb(13, 148, 136),
                     ForeColor = Color.White,
@@ -2629,7 +2691,7 @@ namespace FinalsCode
                 {
                     Text = "Cancel",
                     DialogResult = DialogResult.Cancel,
-                    Location = new Point(18, 268),
+                    Location = new Point(18, 300),
                     Size = new Size(120, 36)
                 };
 
@@ -2640,6 +2702,7 @@ namespace FinalsCode
                 dialog.Controls.Add(dtpReturn);
                 dialog.Controls.Add(chkKeepDays);
                 dialog.Controls.Add(lblHint);
+                dialog.Controls.Add(lblFee);
                 dialog.Controls.Add(btnOk);
                 dialog.Controls.Add(btnCancel);
                 dialog.AcceptButton = btnOk;
@@ -2961,7 +3024,8 @@ BEGIN
         PlateNumber NVARCHAR(20) UNIQUE NOT NULL,
         Seaters INT NOT NULL DEFAULT 5,
         DailyRate DECIMAL(18,2) NOT NULL,
-        Status NVARCHAR(20) NOT NULL DEFAULT 'Available'
+        Status NVARCHAR(20) NOT NULL DEFAULT 'Available',
+        IsArchived BIT NOT NULL DEFAULT 0
     );
 
     EXEC(N'
@@ -2981,6 +3045,7 @@ BEGIN
     ALTER TABLE Cars ADD Seaters INT NOT NULL DEFAULT 5;
     EXEC(N'UPDATE Cars SET Seaters = 4 WHERE PlateNumber = ''MST-4040'';');
 END
+IF COL_LENGTH('Cars', 'IsArchived') IS NULL ALTER TABLE Cars ADD IsArchived BIT NOT NULL DEFAULT 0;
 GO
 
 -- 2. Create Rentals table if it does not exist
@@ -2998,6 +3063,7 @@ BEGIN
         ReturnDate DATETIME NOT NULL,
         TotalDays INT NOT NULL,
         TotalCost DECIMAL(18,2) NOT NULL,
+        RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
@@ -3023,6 +3089,7 @@ BEGIN
     IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
     IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
     IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;
+    IF COL_LENGTH('Rentals', 'RescheduleFee') IS NULL ALTER TABLE Rentals ADD RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00;
 END
 GO
 

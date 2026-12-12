@@ -35,6 +35,7 @@ namespace FinalsCode
         public DateTime ReturnDate { get; set; } = DateTime.Now.AddDays(3);
         public int TotalDays { get; set; } = 3;
         public decimal TotalCost { get; set; }
+        public decimal RescheduleFee { get; set; }
         public string PickupLocation { get; set; } = "";
         public string PaymentMethod { get; set; } = "";
         public string SpecialRequest { get; set; } = "";
@@ -102,6 +103,8 @@ namespace FinalsCode
 
     public static class CarRentalService
     {
+        public const decimal RescheduleFeeAmount = 300.00m;
+
         private static readonly string PrimaryConnectionString =
             "Server=DESKTOP-FQR1QOV\\SQLEXPRESS;Database=CarRentalDB;Trusted_Connection=True;TrustServerCertificate=True;Connection Timeout=5;";
 
@@ -163,7 +166,8 @@ BEGIN
         PlateNumber NVARCHAR(20) UNIQUE NOT NULL,
         Seaters INT NOT NULL DEFAULT 5,
         DailyRate DECIMAL(18,2) NOT NULL,
-        Status NVARCHAR(20) NOT NULL DEFAULT 'Available'
+        Status NVARCHAR(20) NOT NULL DEFAULT 'Available',
+        IsArchived BIT NOT NULL DEFAULT 0
     );
 
     EXEC(N'
@@ -186,7 +190,8 @@ BEGIN
     EXEC(N'UPDATE Cars SET Seaters = 4 WHERE PlateNumber = ''MST-4040'';');
 END;
 IF COL_LENGTH('Cars', 'ExteriorPhoto') IS NULL ALTER TABLE Cars ADD ExteriorPhoto NVARCHAR(260) NULL;
-IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;";
+IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;
+IF COL_LENGTH('Cars', 'IsArchived') IS NULL ALTER TABLE Cars ADD IsArchived BIT NOT NULL DEFAULT 0;";
 
                     string createRentalsSql = @"
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Rentals')
@@ -203,6 +208,7 @@ BEGIN
         ReturnDate DATETIME NOT NULL,
         TotalDays INT NOT NULL,
         TotalCost DECIMAL(18,2) NOT NULL,
+        RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
@@ -227,7 +233,8 @@ IF COL_LENGTH('Rentals', 'DriverLicensePath') IS NULL ALTER TABLE Rentals ADD Dr
 IF COL_LENGTH('Rentals', 'ValidIdPath') IS NULL ALTER TABLE Rentals ADD ValidIdPath NVARCHAR(300) NULL;
 IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
 IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
-IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;";
+IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;
+IF COL_LENGTH('Rentals', 'RescheduleFee') IS NULL ALTER TABLE Rentals ADD RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00;";
 
                     using (SqlCommand cmd = new SqlCommand(createCarsSql, con))
                     {
@@ -282,17 +289,17 @@ END;";
 
         public static List<Car> GetCars()
         {
-            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY CarId ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE IsArchived = 0 ORDER BY CarId ASC");
         }
 
         public static List<Car> GetAvailableCars()
         {
-            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE Status = 'Available' ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE IsArchived = 0 AND Status = 'Available' ORDER BY Brand ASC");
         }
 
         public static List<Car> GetAllCarsForBooking()
         {
-            return ReadCars("SELECT " + CarColumns + " FROM Cars ORDER BY Brand ASC");
+            return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE IsArchived = 0 ORDER BY Brand ASC");
         }
 
         public static List<Car> GetAvailableCarsForDates(DateTime pickupDate, DateTime returnDate, bool requireCurrentlyAvailable = false)
@@ -310,7 +317,8 @@ END;";
                     string sql = @"
 SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status, c.ExteriorPhoto, c.InteriorPhoto
 FROM Cars c
-WHERE (@MustBeAvailable = 0 OR c.Status = 'Available')
+WHERE c.IsArchived = 0
+  AND (@MustBeAvailable = 0 OR c.Status = 'Available')
   AND NOT EXISTS (
       SELECT 1 FROM Rentals r
       WHERE r.CarId = c.CarId
@@ -374,7 +382,7 @@ WHERE CarId = @CarId
         private static void LockCarSchedule(SqlConnection con, SqlTransaction tx, int carId)
         {
             using (SqlCommand cmd = new SqlCommand(
-                "SELECT CarId FROM Cars WITH (UPDLOCK, HOLDLOCK) WHERE CarId = @CarId", con, tx))
+                "SELECT CarId FROM Cars WITH (UPDLOCK, HOLDLOCK) WHERE CarId = @CarId AND IsArchived = 0", con, tx))
             {
                 cmd.Parameters.AddWithValue("@CarId", carId);
                 cmd.ExecuteScalar();
@@ -513,11 +521,12 @@ ORDER BY r.RentDate ASC, r.RentalId ASC";
                     string customerName = "";
                     string carName = "";
                     decimal dailyRate = 0;
+                    decimal previousRescheduleFee = 0;
                     DateTime oldPickup = pickup;
                     DateTime oldReturn = due;
 
                     using (SqlCommand getCmd = new SqlCommand(@"
-SELECT r.CarId, r.Status, r.CustomerName, r.RentDate, r.ReturnDate,
+SELECT r.CarId, r.Status, r.CustomerName, r.RentDate, r.ReturnDate, ISNULL(r.RescheduleFee, 0.00) AS RescheduleFee,
        c.Brand + ' ' + c.Model AS CarName, c.DailyRate
 FROM Rentals r
 INNER JOIN Cars c ON r.CarId = c.CarId
@@ -537,6 +546,7 @@ WHERE r.RentalId = @RentalId", con, tx))
                             customerName = reader["CustomerName"].ToString()!;
                             carName = reader["CarName"].ToString()!;
                             dailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                            previousRescheduleFee = Convert.ToDecimal(reader["RescheduleFee"]);
                             oldPickup = Convert.ToDateTime(reader["RentDate"]);
                             oldReturn = Convert.ToDateTime(reader["ReturnDate"]);
                         }
@@ -563,16 +573,22 @@ WHERE r.RentalId = @RentalId", con, tx))
                         return false;
                     }
 
-                    decimal totalCost = dailyRate * days;
+                    decimal rescheduleFee = Math.Abs((pickup - oldPickup.Date).Days) > 1
+                        ? RescheduleFeeAmount
+                        : 0m;
+                    decimal cumulativeRescheduleFee = previousRescheduleFee + rescheduleFee;
+                    decimal totalCost = dailyRate * days + cumulativeRescheduleFee;
                     using (SqlCommand updateCmd = new SqlCommand(@"
 UPDATE Rentals
-SET RentDate = @Pickup, ReturnDate = @Return, TotalDays = @Days, TotalCost = @Cost
+SET RentDate = @Pickup, ReturnDate = @Return, TotalDays = @Days,
+    TotalCost = @Cost, RescheduleFee = @RescheduleFee
 WHERE RentalId = @RentalId", con, tx))
                     {
                         updateCmd.Parameters.AddWithValue("@Pickup", pickup);
                         updateCmd.Parameters.AddWithValue("@Return", due);
                         updateCmd.Parameters.AddWithValue("@Days", days);
                         updateCmd.Parameters.AddWithValue("@Cost", totalCost);
+                        updateCmd.Parameters.AddWithValue("@RescheduleFee", cumulativeRescheduleFee);
                         updateCmd.Parameters.AddWithValue("@RentalId", rentalId);
                         updateCmd.ExecuteNonQuery();
                     }
@@ -581,7 +597,9 @@ WHERE RentalId = @RentalId", con, tx))
                     message = "Rental #" + rentalId + " (" + customerName + ", " + carName + ") rescheduled from " +
                               oldPickup.ToString("yyyy-MM-dd") + " → " + oldReturn.ToString("yyyy-MM-dd") +
                               " to " + pickup.ToString("yyyy-MM-dd") + " → " + due.ToString("yyyy-MM-dd") +
-                              " (" + days + " day/s, ₱" + totalCost.ToString("F2") + ").";
+                              " (" + days + " day/s, total ₱" + totalCost.ToString("F2") +
+                              "; reschedule fee ₱" + rescheduleFee.ToString("F2") +
+                              ", accumulated fees ₱" + cumulativeRescheduleFee.ToString("F2") + ").";
                     return true;
                 }
             }
@@ -1030,6 +1048,7 @@ SELECT r.RentalId, r.CustomerName, r.CustomerPhone,
        r.CarId,
        c.Brand + ' ' + c.Model AS CarName,
        r.RentDate, r.ReturnDate, r.TotalDays, r.TotalCost,
+       ISNULL(r.RescheduleFee, 0.00) AS RescheduleFee,
        ISNULL(r.PickupLocation, '') AS PickupLocation,
        ISNULL(r.PaymentMethod, '') AS PaymentMethod,
        ISNULL(r.SpecialRequest, '') AS SpecialRequest,
@@ -1061,6 +1080,7 @@ ORDER BY r.RentalId DESC";
                             rental.ReturnDate = Convert.ToDateTime(reader["ReturnDate"]);
                             rental.TotalDays = Convert.ToInt32(reader["TotalDays"]);
                             rental.TotalCost = Convert.ToDecimal(reader["TotalCost"]);
+                            rental.RescheduleFee = Convert.ToDecimal(reader["RescheduleFee"]);
                             rental.PickupLocation = reader["PickupLocation"].ToString()!;
                             rental.PaymentMethod = reader["PaymentMethod"].ToString()!;
                             rental.SpecialRequest = reader["SpecialRequest"].ToString()!;
@@ -1089,17 +1109,17 @@ ORDER BY r.RentalId DESC";
                 using (SqlConnection con = OpenConnection())
                 {
 
-                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars", con))
+                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars WHERE IsArchived = 0", con))
                     {
                         stats.TotalCars = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
-                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars WHERE Status = 'Available'", con))
+                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars WHERE IsArchived = 0 AND Status = 'Available'", con))
                     {
                         stats.AvailableCars = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
-                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars WHERE Status = 'Rented'", con))
+                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(*) FROM Cars WHERE IsArchived = 0 AND Status = 'Rented'", con))
                     {
                         stats.RentedCars = Convert.ToInt32(cmd.ExecuteScalar());
                     }
@@ -1218,7 +1238,7 @@ SET Brand = @Brand,
     Status = @Status,
     ExteriorPhoto = @ExteriorPhoto,
     InteriorPhoto = @InteriorPhoto
-WHERE CarId = @CarId";
+WHERE CarId = @CarId AND IsArchived = 0";
 
                     using (SqlCommand cmd = new SqlCommand(query, con))
                     {
@@ -1246,6 +1266,108 @@ WHERE CarId = @CarId";
             catch (Exception ex)
             {
                 error = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool RemoveCarFromInventory(int carId, out string error)
+        {
+            error = "";
+            if (carId <= 0)
+            {
+                error = "Invalid vehicle ID.";
+                return false;
+            }
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlTransaction tx = con.BeginTransaction())
+                {
+                    string status = "";
+                    bool found = false;
+                    bool isArchived = false;
+                    using (SqlCommand carCmd = new SqlCommand(
+                        "SELECT Status, IsArchived FROM Cars WITH (UPDLOCK, HOLDLOCK) WHERE CarId = @CarId", con, tx))
+                    {
+                        carCmd.Parameters.AddWithValue("@CarId", carId);
+                        using (SqlDataReader reader = carCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                found = true;
+                                status = reader["Status"].ToString() ?? "";
+                                isArchived = Convert.ToBoolean(reader["IsArchived"]);
+                            }
+                        }
+                    }
+
+                    if (!found)
+                    {
+                        tx.Rollback();
+                        error = "The selected vehicle was not found.";
+                        return false;
+                    }
+                    if (isArchived)
+                    {
+                        tx.Rollback();
+                        error = "This vehicle has already been removed from the active inventory.";
+                        return false;
+                    }
+
+                    string customerName = "";
+                    string rentalStatus = "";
+                    using (SqlCommand rentalCmd = new SqlCommand(@"
+SELECT TOP 1 CustomerName, Status
+FROM Rentals
+WHERE CarId = @CarId AND Status IN ('Active', 'Overdue', 'Reserved')
+ORDER BY CASE Status WHEN 'Active' THEN 1 WHEN 'Overdue' THEN 2 ELSE 3 END, RentDate", con, tx))
+                    {
+                        rentalCmd.Parameters.AddWithValue("@CarId", carId);
+                        using (SqlDataReader reader = rentalCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                customerName = reader["CustomerName"].ToString() ?? "a client";
+                                rentalStatus = reader["Status"].ToString() ?? "booked";
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(rentalStatus))
+                    {
+                        tx.Rollback();
+                        error = "Cannot remove this vehicle because it has a " + rentalStatus +
+                                " rental for " + customerName +
+                                ". Return the vehicle or resolve the reservation first.";
+                        return false;
+                    }
+                    if (string.Equals(status, "Rented", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tx.Rollback();
+                        error = "Cannot remove this vehicle while its status is Rented. Complete the return first.";
+                        return false;
+                    }
+
+                    using (SqlCommand archiveCmd = new SqlCommand(
+                        "UPDATE Cars SET IsArchived = 1 WHERE CarId = @CarId AND IsArchived = 0", con, tx))
+                    {
+                        archiveCmd.Parameters.AddWithValue("@CarId", carId);
+                        if (archiveCmd.ExecuteNonQuery() != 1)
+                        {
+                            tx.Rollback();
+                            error = "The vehicle could not be removed because its inventory record changed. Refresh and try again.";
+                            return false;
+                        }
+                    }
+
+                    tx.Commit();
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = "Could not remove the vehicle from inventory: " + ex.Message;
                 return false;
             }
         }
@@ -1362,7 +1484,7 @@ WHERE CarId = @CarId";
                         string carCurrentStatus = "Available";
 
                         using (SqlCommand selectCmd = new SqlCommand(
-                            "SELECT Brand + ' ' + Model AS CarName, DailyRate, Status FROM Cars WHERE CarId = @CarId", con, tx))
+                            "SELECT Brand + ' ' + Model AS CarName, DailyRate, Status FROM Cars WHERE CarId = @CarId AND IsArchived = 0", con, tx))
                         {
                             selectCmd.Parameters.AddWithValue("@CarId", item.CarId);
                             using (SqlDataReader reader = selectCmd.ExecuteReader())

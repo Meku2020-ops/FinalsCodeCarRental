@@ -17,7 +17,8 @@ BEGIN
         PlateNumber NVARCHAR(20) UNIQUE NOT NULL,
         Seaters INT NOT NULL DEFAULT 5,
         DailyRate DECIMAL(18,2) NOT NULL,
-        Status NVARCHAR(20) NOT NULL DEFAULT 'Available'
+        Status NVARCHAR(20) NOT NULL DEFAULT 'Available',
+        IsArchived BIT NOT NULL DEFAULT 0
     );
 
     PRINT 'Cars table created successfully.';
@@ -54,6 +55,7 @@ GO
 
 IF COL_LENGTH('Cars', 'ExteriorPhoto') IS NULL ALTER TABLE Cars ADD ExteriorPhoto NVARCHAR(260) NULL;
 IF COL_LENGTH('Cars', 'InteriorPhoto') IS NULL ALTER TABLE Cars ADD InteriorPhoto NVARCHAR(260) NULL;
+IF COL_LENGTH('Cars', 'IsArchived') IS NULL ALTER TABLE Cars ADD IsArchived BIT NOT NULL DEFAULT 0;
 GO
 
 -- 2. Create Rentals table if it does not exist
@@ -71,6 +73,7 @@ BEGIN
         ReturnDate DATETIME NOT NULL,
         TotalDays INT NOT NULL,
         TotalCost DECIMAL(18,2) NOT NULL,
+        RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00,
         PickupLocation NVARCHAR(100) NULL,
         PaymentMethod NVARCHAR(50) NULL,
         SpecialRequest NVARCHAR(300) NULL,
@@ -98,6 +101,7 @@ BEGIN
     IF COL_LENGTH('Rentals', 'PenaltyPerHour') IS NULL ALTER TABLE Rentals ADD PenaltyPerHour DECIMAL(18,2) NOT NULL DEFAULT 100.00;
     IF COL_LENGTH('Rentals', 'OverdueHours') IS NULL ALTER TABLE Rentals ADD OverdueHours INT NOT NULL DEFAULT 0;
     IF COL_LENGTH('Rentals', 'PenaltyAmount') IS NULL ALTER TABLE Rentals ADD PenaltyAmount DECIMAL(18,2) NOT NULL DEFAULT 0.00;
+    IF COL_LENGTH('Rentals', 'RescheduleFee') IS NULL ALTER TABLE Rentals ADD RescheduleFee DECIMAL(18,2) NOT NULL DEFAULT 0.00;
     PRINT 'Rentals table verified.';
 END
 GO
