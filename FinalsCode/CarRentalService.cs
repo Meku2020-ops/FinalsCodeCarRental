@@ -559,9 +559,9 @@ WHERE r.RentalId = @RentalId", con, tx))
                         }
                     }
 
-                    if (status == "Returned")
+                    if (status == "Returned" || status == "Cancelled")
                     {
-                        message = "Returned rentals cannot be rescheduled.";
+                        message = status + " rentals cannot be rescheduled.";
                         return false;
                     }
 
@@ -768,6 +768,93 @@ WHERE RentalId = @RentalId AND Status = 'Reserved' AND RentDate >= @Today", con,
             catch (Exception ex)
             {
                 message = "Could not change the reserved vehicle: " + ex.Message;
+                return false;
+            }
+        }
+
+        public static bool CancelReservedRental(int rentalId, out string message)
+        {
+            message = "";
+            if (rentalId <= 0)
+            {
+                message = "Invalid rental ID.";
+                return false;
+            }
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlTransaction tx = con.BeginTransaction())
+                {
+                    string status = "";
+                    string customerName = "";
+                    string carName = "";
+                    DateTime pickupDate = DateTime.Today;
+                    bool found = false;
+
+                    using (SqlCommand rentalCmd = new SqlCommand(@"
+SELECT r.Status, r.CustomerName, r.RentDate, c.Brand + ' ' + c.Model AS CarName
+FROM Rentals r WITH (UPDLOCK, HOLDLOCK)
+INNER JOIN Cars c ON r.CarId = c.CarId
+WHERE r.RentalId = @RentalId", con, tx))
+                    {
+                        rentalCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        using (SqlDataReader reader = rentalCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                found = true;
+                                status = reader["Status"].ToString() ?? "";
+                                customerName = reader["CustomerName"].ToString() ?? "";
+                                carName = reader["CarName"].ToString() ?? "";
+                                pickupDate = Convert.ToDateTime(reader["RentDate"]).Date;
+                            }
+                        }
+                    }
+
+                    if (!found)
+                    {
+                        message = "Reservation #" + rentalId + " was not found.";
+                        return false;
+                    }
+                    if (status != "Reserved" || pickupDate < DateTime.Today)
+                    {
+                        message = "Only Reserved rentals that have not reached their pick-up date can be cancelled.";
+                        return false;
+                    }
+
+                    using (SqlCommand cancelCmd = new SqlCommand(@"
+UPDATE Rentals
+SET Status = 'Cancelled'
+WHERE RentalId = @RentalId AND Status = 'Reserved' AND RentDate >= @Today", con, tx))
+                    {
+                        cancelCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        cancelCmd.Parameters.AddWithValue("@Today", DateTime.Today);
+                        if (cancelCmd.ExecuteNonQuery() != 1)
+                        {
+                            message = "The reservation changed while cancellation was being processed. Refresh and try again.";
+                            return false;
+                        }
+                    }
+
+                    CreateNotification(
+                        con,
+                        tx,
+                        rentalId,
+                        "Reservation Cancelled — #" + rentalId,
+                        "Reservation #" + rentalId + " for " + customerName + " (" + carName +
+                        ") was cancelled before pick-up on " + pickupDate.ToString("yyyy-MM-dd") + ".",
+                        "ReservationCancelled");
+
+                    tx.Commit();
+                    message = "Reservation #" + rentalId + " for " + customerName + " (" + carName +
+                              ") was cancelled. Its value has been removed from total revenue.";
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                message = "Could not cancel the reservation: " + ex.Message;
                 return false;
             }
         }
@@ -1020,6 +1107,7 @@ WITH Ranked AS (
         COUNT(*) OVER (PARTITION BY LOWER(LTRIM(RTRIM(CustomerName)))) AS TotalBookings
     FROM Rentals
     WHERE LTRIM(RTRIM(CustomerName)) <> ''
+      AND Status <> 'Cancelled'
 )
 SELECT CustomerName, CustomerPhone, CustomerEmail, IdType, CustomerAddress,
        DriverLicensePath, ValidIdPath, RentDate AS LastBookingDate, TotalBookings
@@ -1286,7 +1374,8 @@ ORDER BY r.RentalId DESC";
                         stats.RentedCars = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
-                    using (SqlCommand cmd = new SqlCommand("SELECT ISNULL(SUM(TotalCost + ISNULL(PenaltyAmount, 0)), 0) FROM Rentals", con))
+                    using (SqlCommand cmd = new SqlCommand(
+                        "SELECT ISNULL(SUM(TotalCost + ISNULL(PenaltyAmount, 0)), 0) FROM Rentals WHERE Status <> 'Cancelled'", con))
                     {
                         stats.TotalRevenue = Convert.ToDecimal(cmd.ExecuteScalar());
                     }

@@ -770,6 +770,11 @@ namespace FinalsCode
                 {
                     gridRentals.Rows[idx].Cells["Status"].Style.ForeColor = Color.FromArgb(37, 99, 235); // blue for advance booking
                 }
+                else if (r.Status == "Cancelled")
+                {
+                    gridRentals.Rows[idx].DefaultCellStyle.BackColor = Color.FromArgb(241, 245, 249);
+                    gridRentals.Rows[idx].Cells["Status"].Style.ForeColor = Color.FromArgb(100, 116, 139);
+                }
                 else
                 {
                     gridRentals.Rows[idx].Cells["Status"].Style.ForeColor = Color.Green;
@@ -2495,6 +2500,43 @@ namespace FinalsCode
             }
         }
 
+        private void btnCancelReservation_Click(object sender, EventArgs e)
+        {
+            List<DataGridViewRow> selectedRows = GetCheckedRentalRows();
+            if (selectedRows.Count != 1 || selectedRows[0].Tag is not Rental rental)
+            {
+                MessageBox.Show("Select exactly one Reserved rental to cancel.",
+                    "Single Reservation Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (rental.Status != "Reserved" || rental.RentDate.Date < DateTime.Today)
+            {
+                MessageBox.Show("Only Reserved rentals that have not reached their pick-up date can be cancelled.",
+                    "Reservation Not Cancellable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            DialogResult confirmation = MessageBox.Show(
+                "Cancel reservation #" + rental.RentalId + " for " + rental.CustomerName + "?\n\n" +
+                rental.CarName + " (" + rental.RentDate.ToString("yyyy-MM-dd") + " to " +
+                rental.ReturnDate.ToString("yyyy-MM-dd") + ")\n\n" +
+                "The reservation will be marked Cancelled and removed from total revenue. Its record will be kept.",
+                "Confirm Reservation Cancellation",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (confirmation != DialogResult.Yes)
+                return;
+
+            if (!CarRentalService.CancelReservedRental(rental.RentalId, out string message))
+            {
+                MessageBox.Show(message, "Cancellation Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            LoadAllData();
+            MessageBox.Show(message, "Reservation Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private void gridRentals_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex >= 0 && (e.ColumnIndex < 0 || gridRentals.Columns[e.ColumnIndex].Name != "Select"))
@@ -2511,7 +2553,7 @@ namespace FinalsCode
             {
                 Rental? rental = row.Tag as Rental;
                 if (rental == null) continue;
-                if (rental.Status == "Returned") continue;
+                if (rental.Status != "Active" && rental.Status != "Overdue" && rental.Status != "Reserved") continue;
                 targets.Add(rental);
             }
 

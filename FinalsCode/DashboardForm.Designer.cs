@@ -179,6 +179,7 @@ namespace FinalsCode
             rentalsActionPanel = new Panel();
             btnReschedulePickup = new Button();
             btnChangeReservedCar = new Button();
+            btnCancelReservation = new Button();
             btnActivatePickup = new Button();
             btnReturnCar = new Button();
             lblRentalsNotice = new Label();
@@ -2303,14 +2304,15 @@ namespace FinalsCode
             rentalsActionPanel.BackColor = Color.White;
             rentalsActionPanel.Controls.Add(btnReschedulePickup);
             rentalsActionPanel.Controls.Add(btnChangeReservedCar);
+            rentalsActionPanel.Controls.Add(btnCancelReservation);
             rentalsActionPanel.Controls.Add(btnActivatePickup);
             rentalsActionPanel.Controls.Add(btnReturnCar);
             rentalsActionPanel.Controls.Add(lblRentalsNotice);
             rentalsActionPanel.Dock = DockStyle.Bottom;
-            rentalsActionPanel.Location = new Point(0, 534);
+            rentalsActionPanel.Location = new Point(0, 494);
             rentalsActionPanel.Name = "rentalsActionPanel";
             rentalsActionPanel.Padding = new Padding(14);
-            rentalsActionPanel.Size = new Size(857, 100);
+            rentalsActionPanel.Size = new Size(857, 140);
             rentalsActionPanel.TabIndex = 2;
             // 
             // btnReschedulePickup
@@ -2346,6 +2348,23 @@ namespace FinalsCode
             btnChangeReservedCar.Text = "🚘 Change Reserved Car";
             btnChangeReservedCar.UseVisualStyleBackColor = false;
             btnChangeReservedCar.Click += btnChangeReservedCar_Click;
+            //
+            // btnCancelReservation
+            //
+            btnCancelReservation.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            btnCancelReservation.BackColor = Color.FromArgb(220, 38, 38);
+            btnCancelReservation.Cursor = Cursors.Hand;
+            btnCancelReservation.FlatAppearance.BorderSize = 0;
+            btnCancelReservation.FlatStyle = FlatStyle.Flat;
+            btnCancelReservation.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            btnCancelReservation.ForeColor = Color.White;
+            btnCancelReservation.Location = new Point(14, 96);
+            btnCancelReservation.Name = "btnCancelReservation";
+            btnCancelReservation.Size = new Size(190, 34);
+            btnCancelReservation.TabIndex = 5;
+            btnCancelReservation.Text = "Cancel Reservation";
+            btnCancelReservation.UseVisualStyleBackColor = false;
+            btnCancelReservation.Click += btnCancelReservation_Click;
             //
             // btnActivatePickup
             // 
@@ -2756,6 +2775,7 @@ namespace FinalsCode
         private Label lblRentalsTitle;
         private Button btnReschedulePickup;
         private Button btnChangeReservedCar;
+        private Button btnCancelReservation;
         private Button btnActivatePickup;
         private Button btnReturnCar;
         private Panel rentalsActionPanel;
