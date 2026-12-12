@@ -302,7 +302,11 @@ END;";
             return ReadCars("SELECT " + CarColumns + " FROM Cars WHERE IsArchived = 0 ORDER BY Brand ASC");
         }
 
-        public static List<Car> GetAvailableCarsForDates(DateTime pickupDate, DateTime returnDate, bool requireCurrentlyAvailable = false)
+        public static List<Car> GetAvailableCarsForDates(
+            DateTime pickupDate,
+            DateTime returnDate,
+            bool requireCurrentlyAvailable = false,
+            int excludeRentalId = 0)
         {
             var list = new List<Car>();
             DateTime start = pickupDate.Date;
@@ -318,10 +322,12 @@ END;";
 SELECT c.CarId, c.Brand, c.Model, c.Category, c.PlateNumber, c.Seaters, c.DailyRate, c.Status, c.ExteriorPhoto, c.InteriorPhoto
 FROM Cars c
 WHERE c.IsArchived = 0
+  AND c.Status <> 'Maintenance'
   AND (@MustBeAvailable = 0 OR c.Status = 'Available')
   AND NOT EXISTS (
       SELECT 1 FROM Rentals r
       WHERE r.CarId = c.CarId
+        AND r.RentalId <> @ExcludeRentalId
         AND r.Status IN ('Active', 'Overdue', 'Reserved')
         AND r.RentDate <= @ReturnDate
         AND r.ReturnDate >= @PickupDate
@@ -331,6 +337,7 @@ ORDER BY c.Brand ASC";
                     using (SqlCommand cmd = new SqlCommand(sql, con))
                     {
                         cmd.Parameters.AddWithValue("@MustBeAvailable", mustBeAvailableNow ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@ExcludeRentalId", excludeRentalId);
                         cmd.Parameters.AddWithValue("@PickupDate", start);
                         cmd.Parameters.AddWithValue("@ReturnDate", end);
 
@@ -606,6 +613,161 @@ WHERE RentalId = @RentalId", con, tx))
             catch (Exception ex)
             {
                 message = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool ChangeReservedRentalCar(int rentalId, int newCarId, out string message)
+        {
+            message = "";
+            if (rentalId <= 0 || newCarId <= 0)
+            {
+                message = "Invalid rental or vehicle ID.";
+                return false;
+            }
+
+            try
+            {
+                using (SqlConnection con = OpenConnection())
+                using (SqlTransaction tx = con.BeginTransaction())
+                {
+                    int oldCarId = 0;
+                    int totalDays = 0;
+                    string status = "";
+                    string customerName = "";
+                    string oldCarName = "";
+                    DateTime pickupDate = DateTime.Today;
+                    DateTime returnDate = DateTime.Today;
+                    decimal rescheduleFee = 0m;
+                    bool found = false;
+
+                    using (SqlCommand rentalCmd = new SqlCommand(@"
+SELECT r.CarId, r.Status, r.CustomerName, r.RentDate, r.ReturnDate,
+       r.TotalDays, ISNULL(r.RescheduleFee, 0.00) AS RescheduleFee,
+       c.Brand + ' ' + c.Model AS CarName
+FROM Rentals r WITH (UPDLOCK, HOLDLOCK)
+INNER JOIN Cars c ON r.CarId = c.CarId
+WHERE r.RentalId = @RentalId", con, tx))
+                    {
+                        rentalCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        using (SqlDataReader reader = rentalCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                found = true;
+                                oldCarId = Convert.ToInt32(reader["CarId"]);
+                                status = reader["Status"].ToString() ?? "";
+                                customerName = reader["CustomerName"].ToString() ?? "";
+                                oldCarName = reader["CarName"].ToString() ?? "";
+                                pickupDate = Convert.ToDateTime(reader["RentDate"]).Date;
+                                returnDate = Convert.ToDateTime(reader["ReturnDate"]).Date;
+                                totalDays = Convert.ToInt32(reader["TotalDays"]);
+                                rescheduleFee = Convert.ToDecimal(reader["RescheduleFee"]);
+                            }
+                        }
+                    }
+
+                    if (!found)
+                    {
+                        message = "Reservation #" + rentalId + " was not found.";
+                        return false;
+                    }
+                    if (status != "Reserved" || pickupDate < DateTime.Today)
+                    {
+                        message = "Only Reserved rentals that have not reached their pick-up date can change vehicles.";
+                        return false;
+                    }
+                    if (oldCarId == newCarId)
+                    {
+                        message = "Choose a different vehicle from the one already reserved.";
+                        return false;
+                    }
+
+                    if (oldCarId < newCarId)
+                    {
+                        LockCarSchedule(con, tx, oldCarId);
+                        LockCarSchedule(con, tx, newCarId);
+                    }
+                    else
+                    {
+                        LockCarSchedule(con, tx, newCarId);
+                        LockCarSchedule(con, tx, oldCarId);
+                    }
+
+                    string newCarName = "";
+                    string newCarStatus = "";
+                    decimal newDailyRate = 0m;
+                    using (SqlCommand carCmd = new SqlCommand(@"
+SELECT Brand + ' ' + Model AS CarName, DailyRate, Status
+FROM Cars
+WHERE CarId = @CarId AND IsArchived = 0", con, tx))
+                    {
+                        carCmd.Parameters.AddWithValue("@CarId", newCarId);
+                        using (SqlDataReader reader = carCmd.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                newCarName = reader["CarName"].ToString() ?? "";
+                                newCarStatus = reader["Status"].ToString() ?? "";
+                                newDailyRate = Convert.ToDecimal(reader["DailyRate"]);
+                            }
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(newCarName))
+                    {
+                        message = "The selected vehicle is no longer available in inventory.";
+                        return false;
+                    }
+                    if (string.Equals(newCarStatus, "Maintenance", StringComparison.OrdinalIgnoreCase))
+                    {
+                        message = "The selected vehicle is marked for maintenance and cannot be reserved.";
+                        return false;
+                    }
+                    if (HasDateConflict(con, tx, newCarId, pickupDate, returnDate, rentalId))
+                    {
+                        message = "'" + newCarName + "' is already booked for " +
+                                  pickupDate.ToString("yyyy-MM-dd") + " → " + returnDate.ToString("yyyy-MM-dd") +
+                                  ". Choose a vehicle that is free for the full reservation period.";
+                        return false;
+                    }
+
+                    decimal newTotalCost = newDailyRate * totalDays + rescheduleFee;
+                    using (SqlCommand updateCmd = new SqlCommand(@"
+UPDATE Rentals
+SET CarId = @NewCarId, TotalCost = @TotalCost
+WHERE RentalId = @RentalId AND Status = 'Reserved' AND RentDate >= @Today", con, tx))
+                    {
+                        updateCmd.Parameters.AddWithValue("@NewCarId", newCarId);
+                        updateCmd.Parameters.AddWithValue("@TotalCost", newTotalCost);
+                        updateCmd.Parameters.AddWithValue("@RentalId", rentalId);
+                        updateCmd.Parameters.AddWithValue("@Today", DateTime.Today);
+                        if (updateCmd.ExecuteNonQuery() != 1)
+                        {
+                            message = "The reservation changed while the vehicle was being updated. Refresh and try again.";
+                            return false;
+                        }
+                    }
+
+                    CreateNotification(
+                        con,
+                        tx,
+                        rentalId,
+                        "Reservation Vehicle Updated — #" + rentalId,
+                        "The reserved vehicle for " + customerName + " was changed from " + oldCarName +
+                        " to " + newCarName + ". Pick-up: " + pickupDate.ToString("yyyy-MM-dd") +
+                        ". Updated rental total: ₱" + newTotalCost.ToString("F2") + ".",
+                        "ReservationUpdated");
+
+                    tx.Commit();
+                    message = "Reservation #" + rentalId + " vehicle changed from " + oldCarName + " to " +
+                              newCarName + ". Updated rental total: ₱" + newTotalCost.ToString("F2") + ".";
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                message = "Could not change the reserved vehicle: " + ex.Message;
                 return false;
             }
         }

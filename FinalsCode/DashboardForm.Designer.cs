@@ -178,6 +178,7 @@ namespace FinalsCode
             gridRentals = new DataGridView();
             rentalsActionPanel = new Panel();
             btnReschedulePickup = new Button();
+            btnChangeReservedCar = new Button();
             btnActivatePickup = new Button();
             btnReturnCar = new Button();
             lblRentalsNotice = new Label();
@@ -2301,6 +2302,7 @@ namespace FinalsCode
             // 
             rentalsActionPanel.BackColor = Color.White;
             rentalsActionPanel.Controls.Add(btnReschedulePickup);
+            rentalsActionPanel.Controls.Add(btnChangeReservedCar);
             rentalsActionPanel.Controls.Add(btnActivatePickup);
             rentalsActionPanel.Controls.Add(btnReturnCar);
             rentalsActionPanel.Controls.Add(lblRentalsNotice);
@@ -2327,7 +2329,24 @@ namespace FinalsCode
             btnReschedulePickup.Text = "📅 Reschedule Pick-up";
             btnReschedulePickup.UseVisualStyleBackColor = false;
             btnReschedulePickup.Click += btnReschedulePickup_Click;
-            // 
+            //
+            // btnChangeReservedCar
+            //
+            btnChangeReservedCar.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            btnChangeReservedCar.BackColor = Color.FromArgb(37, 99, 235);
+            btnChangeReservedCar.Cursor = Cursors.Hand;
+            btnChangeReservedCar.FlatAppearance.BorderSize = 0;
+            btnChangeReservedCar.FlatStyle = FlatStyle.Flat;
+            btnChangeReservedCar.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
+            btnChangeReservedCar.ForeColor = Color.White;
+            btnChangeReservedCar.Location = new Point(190, 50);
+            btnChangeReservedCar.Name = "btnChangeReservedCar";
+            btnChangeReservedCar.Size = new Size(176, 40);
+            btnChangeReservedCar.TabIndex = 4;
+            btnChangeReservedCar.Text = "🚘 Change Reserved Car";
+            btnChangeReservedCar.UseVisualStyleBackColor = false;
+            btnChangeReservedCar.Click += btnChangeReservedCar_Click;
+            //
             // btnActivatePickup
             // 
             btnActivatePickup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -2736,6 +2755,7 @@ namespace FinalsCode
         private Button btnViewRentalIds;
         private Label lblRentalsTitle;
         private Button btnReschedulePickup;
+        private Button btnChangeReservedCar;
         private Button btnActivatePickup;
         private Button btnReturnCar;
         private Panel rentalsActionPanel;

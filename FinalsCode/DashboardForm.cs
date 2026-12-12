@@ -2370,6 +2370,131 @@ namespace FinalsCode
             ShowSelectedRentalIdPhotos();
         }
 
+        private void btnChangeReservedCar_Click(object sender, EventArgs e)
+        {
+            List<DataGridViewRow> selectedRows = GetCheckedRentalRows();
+            if (selectedRows.Count != 1 || selectedRows[0].Tag is not Rental rental)
+            {
+                MessageBox.Show("Select exactly one Reserved rental to change its vehicle.",
+                    "Single Reservation Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (rental.Status != "Reserved" || rental.RentDate.Date < DateTime.Today)
+            {
+                MessageBox.Show("Only reservations that have not reached their pick-up date can change vehicles.",
+                    "Reservation Not Editable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            List<Car> availableCars = CarRentalService.GetAvailableCarsForDates(
+                rental.RentDate,
+                rental.ReturnDate,
+                excludeRentalId: rental.RentalId);
+            availableCars.RemoveAll(car => car.Id == rental.CarId);
+            if (availableCars.Count == 0)
+            {
+                MessageBox.Show("No other vehicles are available for the full reservation period.",
+                    "No Available Vehicles", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "Change Reserved Vehicle";
+                dialog.Size = new Size(500, 300);
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.BackColor = Color.White;
+
+                Label lblInfo = new Label
+                {
+                    Text = "Reservation #" + rental.RentalId + " for " + rental.CustomerName +
+                           "\nCurrent vehicle: " + rental.CarName +
+                           "\nPick-up: " + rental.RentDate.ToString("yyyy-MM-dd") +
+                           "   Return: " + rental.ReturnDate.ToString("yyyy-MM-dd"),
+                    Location = new Point(18, 16),
+                    Size = new Size(440, 68),
+                    Font = new Font("Segoe UI", 9F)
+                };
+                Label lblVehicle = new Label
+                {
+                    Text = "Choose an available replacement vehicle",
+                    Location = new Point(18, 94),
+                    AutoSize = true
+                };
+                ComboBox cmbVehicle = new ComboBox
+                {
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    DisplayMember = nameof(Car.DisplayName),
+                    DataSource = availableCars,
+                    Location = new Point(18, 116),
+                    Size = new Size(440, 26),
+                    Font = new Font("Segoe UI", 9.5F)
+                };
+                Label lblTotal = new Label
+                {
+                    Location = new Point(18, 153),
+                    Size = new Size(440, 32),
+                    ForeColor = Color.FromArgb(51, 65, 85)
+                };
+
+                void UpdatePricePreview()
+                {
+                    if (cmbVehicle.SelectedItem is Car selectedCar)
+                    {
+                        decimal updatedTotal = selectedCar.DailyRate * rental.TotalDays + rental.RescheduleFee;
+                        lblTotal.Text = "Updated total: ₱" + updatedTotal.ToString("F2") +
+                                        " (current total: ₱" + rental.TotalCost.ToString("F2") + ")";
+                    }
+                }
+
+                cmbVehicle.SelectedIndexChanged += (s, ev) => UpdatePricePreview();
+                UpdatePricePreview();
+
+                Button btnChange = new Button
+                {
+                    Text = "Change Vehicle",
+                    DialogResult = DialogResult.OK,
+                    Location = new Point(278, 202),
+                    Size = new Size(180, 38),
+                    BackColor = Color.FromArgb(37, 99, 235),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat
+                };
+                btnChange.FlatAppearance.BorderSize = 0;
+                Button btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    DialogResult = DialogResult.Cancel,
+                    Location = new Point(18, 202),
+                    Size = new Size(120, 38)
+                };
+
+                dialog.Controls.Add(lblInfo);
+                dialog.Controls.Add(lblVehicle);
+                dialog.Controls.Add(cmbVehicle);
+                dialog.Controls.Add(lblTotal);
+                dialog.Controls.Add(btnChange);
+                dialog.Controls.Add(btnCancel);
+                dialog.AcceptButton = btnChange;
+                dialog.CancelButton = btnCancel;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK || cmbVehicle.SelectedItem is not Car newCar)
+                    return;
+
+                if (!CarRentalService.ChangeReservedRentalCar(rental.RentalId, newCar.Id, out string message))
+                {
+                    MessageBox.Show(message, "Vehicle Change Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                LoadAllData();
+                MessageBox.Show(message, "Reservation Updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
         private void gridRentals_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex >= 0 && (e.ColumnIndex < 0 || gridRentals.Columns[e.ColumnIndex].Name != "Select"))
