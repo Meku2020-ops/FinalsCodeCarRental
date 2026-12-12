@@ -68,20 +68,19 @@ namespace FinalsCode
 
         private void InitializeReservationForm()
         {
-            ResetBookingDropdowns(cmbResIdType, cmbResPickupLocation, cmbResPaymentMethod);
+            ResetBookingDropdowns(cmbResIdType, cmbResPaymentMethod);
             ResetDates(dtpResPickupDate, dtpResReturnDate, numResDays);
         }
 
         private void InitializeWalkInForm()
         {
-            ResetBookingDropdowns(cmbWalkIdType, cmbWalkPickupLocation, cmbWalkPaymentMethod);
+            ResetBookingDropdowns(cmbWalkIdType, cmbWalkPaymentMethod);
             ResetDates(dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
         }
 
-        private void ResetBookingDropdowns(ComboBox idTypeCombo, ComboBox pickupCombo, ComboBox paymentCombo)
+        private void ResetBookingDropdowns(ComboBox idTypeCombo, ComboBox paymentCombo)
         {
             if (idTypeCombo.Items.Count > 0) idTypeCombo.SelectedIndex = 0;
-            if (pickupCombo.Items.Count > 0) pickupCombo.SelectedIndex = 0;
             if (paymentCombo.Items.Count > 0) paymentCombo.SelectedIndex = 0;
         }
 
@@ -173,7 +172,6 @@ namespace FinalsCode
             gridRentals.Columns.Add("Days", "Days");
             gridRentals.Columns.Add("Cost", "Total Cost");
             gridRentals.Columns.Add("Penalty", "Penalty (Hourly)");
-            gridRentals.Columns.Add("PickupLocation", "Pick-up Location");
             gridRentals.Columns.Add("PaymentMethod", "Payment");
             gridRentals.Columns.Add("IdPhotos", "ID Photos");
             gridRentals.Columns.Add("Status", "Status");
@@ -742,7 +740,6 @@ namespace FinalsCode
                     r.TotalDays + " days",
                     "₱" + r.TotalCost.ToString("F2"),
                     penaltyText,
-                    r.PickupLocation,
                     r.PaymentMethod,
                     idPhotoStatus,
                     r.Status
@@ -1289,7 +1286,6 @@ namespace FinalsCode
             ComboBox idTypeCombo,
             TextBox addressBox,
             TextBox notesBox,
-            ComboBox pickupCombo,
             ComboBox paymentCombo,
             AvailabilityDatePicker pickupPicker,
             AvailabilityDatePicker returnPicker,
@@ -1300,7 +1296,7 @@ namespace FinalsCode
             emailBox.Clear();
             addressBox.Clear();
             notesBox.Clear();
-            ResetBookingDropdowns(idTypeCombo, pickupCombo, paymentCombo);
+            ResetBookingDropdowns(idTypeCombo, paymentCombo);
             ResetDates(pickupPicker, returnPicker, daysInput);
         }
 
@@ -1321,7 +1317,7 @@ namespace FinalsCode
             RefreshCartGrid(_resCart, gridResCart, lblResCartTitle);
             ClearBookingInputs(
                 txtResCustName, txtResPhone, txtResEmail, cmbResIdType,
-                txtResAddress, txtResNotes, cmbResPickupLocation, cmbResPaymentMethod,
+                txtResAddress, txtResNotes, cmbResPaymentMethod,
                 dtpResPickupDate, dtpResReturnDate, numResDays);
             PopulateCarComboBox();
             RecalculateReservationCost();
@@ -1336,7 +1332,7 @@ namespace FinalsCode
             RefreshCartGrid(_walkCart, gridWalkCart, lblWalkCartTitle);
             ClearBookingInputs(
                 txtWalkCustName, txtWalkPhone, txtWalkEmail, cmbWalkIdType,
-                txtWalkAddress, txtWalkNotes, cmbWalkPickupLocation, cmbWalkPaymentMethod,
+                txtWalkAddress, txtWalkNotes, cmbWalkPaymentMethod,
                 dtpWalkPickupDate, dtpWalkReturnDate, numWalkDays);
             PopulateWalkInCarComboBox();
             RecalculateWalkInCost();
@@ -1517,7 +1513,7 @@ namespace FinalsCode
 
             string email = txtResEmail.Text.Trim();
             string address = txtResAddress.Text.Trim();
-            string pickupLocation = cmbResPickupLocation.SelectedItem?.ToString() ?? "Main Office (Showroom)";
+            string pickupLocation = "Main Office (Showroom)";
             string paymentMethod = cmbResPaymentMethod.SelectedItem?.ToString() ?? "Cash";
             string notes = txtResNotes.Text.Trim();
 
@@ -1656,7 +1652,7 @@ namespace FinalsCode
 
             string email = txtWalkEmail.Text.Trim();
             string address = txtWalkAddress.Text.Trim();
-            string pickupLocation = cmbWalkPickupLocation.SelectedItem?.ToString() ?? "Walk-In (Main Office)";
+            string pickupLocation = "Walk-In (Main Office)";
             string paymentMethod = cmbWalkPaymentMethod.SelectedItem?.ToString() ?? "Cash";
             string notes = txtWalkNotes.Text.Trim();
 

@@ -76,8 +76,6 @@ namespace FinalsCode
             lblResDriverLicense = new Label();
             cmbResPaymentMethod = new ComboBox();
             lblResPaymentMethod = new Label();
-            cmbResPickupLocation = new ComboBox();
-            lblResPickupLocation = new Label();
             btnResAddCar = new Button();
             numResDays = new NumericUpDown();
             lblResDays = new Label();
@@ -129,8 +127,6 @@ namespace FinalsCode
             lblWalkDriverLicense = new Label();
             cmbWalkPaymentMethod = new ComboBox();
             lblWalkPaymentMethod = new Label();
-            cmbWalkPickupLocation = new ComboBox();
-            lblWalkPickupLocation = new Label();
             btnWalkAddCar = new Button();
             numWalkDays = new NumericUpDown();
             lblWalkDays = new Label();
@@ -872,8 +868,6 @@ namespace FinalsCode
             resFormCard.Controls.Add(lblResDriverLicense);
             resFormCard.Controls.Add(cmbResPaymentMethod);
             resFormCard.Controls.Add(lblResPaymentMethod);
-            resFormCard.Controls.Add(cmbResPickupLocation);
-            resFormCard.Controls.Add(lblResPickupLocation);
             resFormCard.Controls.Add(btnResAddCar);
             resFormCard.Controls.Add(numResDays);
             resFormCard.Controls.Add(lblResDays);
@@ -1050,9 +1044,9 @@ namespace FinalsCode
             cmbResPaymentMethod.Font = new Font("Segoe UI", 9.5F);
             cmbResPaymentMethod.FormattingEnabled = true;
             cmbResPaymentMethod.Items.AddRange(new object[] { "Cash", "GCash", "Credit / Debit Card", "Bank Transfer" });
-            cmbResPaymentMethod.Location = new Point(264, 389);
+            cmbResPaymentMethod.Location = new Point(18, 389);
             cmbResPaymentMethod.Name = "cmbResPaymentMethod";
-            cmbResPaymentMethod.Size = new Size(232, 25);
+            cmbResPaymentMethod.Size = new Size(478, 25);
             cmbResPaymentMethod.TabIndex = 23;
             // 
             // lblResPaymentMethod
@@ -1060,33 +1054,11 @@ namespace FinalsCode
             lblResPaymentMethod.AutoSize = true;
             lblResPaymentMethod.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblResPaymentMethod.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResPaymentMethod.Location = new Point(264, 371);
+            lblResPaymentMethod.Location = new Point(18, 371);
             lblResPaymentMethod.Name = "lblResPaymentMethod";
             lblResPaymentMethod.Size = new Size(107, 15);
             lblResPaymentMethod.TabIndex = 22;
             lblResPaymentMethod.Text = "Payment Method *";
-            // 
-            // cmbResPickupLocation
-            // 
-            cmbResPickupLocation.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbResPickupLocation.Font = new Font("Segoe UI", 9.5F);
-            cmbResPickupLocation.FormattingEnabled = true;
-            cmbResPickupLocation.Items.AddRange(new object[] { "Main Office (Showroom)", "Airport Terminal (Clark Pampanga)", "Airport Terminal (NAIA)", "Hotel / Home Delivery" });
-            cmbResPickupLocation.Location = new Point(18, 389);
-            cmbResPickupLocation.Name = "cmbResPickupLocation";
-            cmbResPickupLocation.Size = new Size(232, 25);
-            cmbResPickupLocation.TabIndex = 21;
-            // 
-            // lblResPickupLocation
-            // 
-            lblResPickupLocation.AutoSize = true;
-            lblResPickupLocation.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
-            lblResPickupLocation.ForeColor = Color.FromArgb(51, 65, 85);
-            lblResPickupLocation.Location = new Point(18, 371);
-            lblResPickupLocation.Name = "lblResPickupLocation";
-            lblResPickupLocation.Size = new Size(104, 15);
-            lblResPickupLocation.TabIndex = 20;
-            lblResPickupLocation.Text = "Pick-up Location *";
             // 
             // btnResAddCar
             // 
@@ -1544,8 +1516,6 @@ namespace FinalsCode
             walkFormCard.Controls.Add(lblWalkDriverLicense);
             walkFormCard.Controls.Add(cmbWalkPaymentMethod);
             walkFormCard.Controls.Add(lblWalkPaymentMethod);
-            walkFormCard.Controls.Add(cmbWalkPickupLocation);
-            walkFormCard.Controls.Add(lblWalkPickupLocation);
             walkFormCard.Controls.Add(btnWalkAddCar);
             walkFormCard.Controls.Add(numWalkDays);
             walkFormCard.Controls.Add(lblWalkDays);
@@ -1722,9 +1692,9 @@ namespace FinalsCode
             cmbWalkPaymentMethod.Font = new Font("Segoe UI", 9.5F);
             cmbWalkPaymentMethod.FormattingEnabled = true;
             cmbWalkPaymentMethod.Items.AddRange(new object[] { "Cash", "GCash", "Credit / Debit Card", "Bank Transfer" });
-            cmbWalkPaymentMethod.Location = new Point(264, 389);
+            cmbWalkPaymentMethod.Location = new Point(18, 389);
             cmbWalkPaymentMethod.Name = "cmbWalkPaymentMethod";
-            cmbWalkPaymentMethod.Size = new Size(232, 25);
+            cmbWalkPaymentMethod.Size = new Size(478, 25);
             cmbWalkPaymentMethod.TabIndex = 23;
             // 
             // lblWalkPaymentMethod
@@ -1732,33 +1702,11 @@ namespace FinalsCode
             lblWalkPaymentMethod.AutoSize = true;
             lblWalkPaymentMethod.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
             lblWalkPaymentMethod.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkPaymentMethod.Location = new Point(264, 371);
+            lblWalkPaymentMethod.Location = new Point(18, 371);
             lblWalkPaymentMethod.Name = "lblWalkPaymentMethod";
             lblWalkPaymentMethod.Size = new Size(107, 15);
             lblWalkPaymentMethod.TabIndex = 22;
             lblWalkPaymentMethod.Text = "Payment Method *";
-            // 
-            // cmbWalkPickupLocation
-            // 
-            cmbWalkPickupLocation.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbWalkPickupLocation.Font = new Font("Segoe UI", 9.5F);
-            cmbWalkPickupLocation.FormattingEnabled = true;
-            cmbWalkPickupLocation.Items.AddRange(new object[] { "Walk-In (Main Office)", "Walk-In (Downtown Branch)", "Walk-In (Airport Counter)" });
-            cmbWalkPickupLocation.Location = new Point(18, 389);
-            cmbWalkPickupLocation.Name = "cmbWalkPickupLocation";
-            cmbWalkPickupLocation.Size = new Size(232, 25);
-            cmbWalkPickupLocation.TabIndex = 21;
-            // 
-            // lblWalkPickupLocation
-            // 
-            lblWalkPickupLocation.AutoSize = true;
-            lblWalkPickupLocation.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
-            lblWalkPickupLocation.ForeColor = Color.FromArgb(51, 65, 85);
-            lblWalkPickupLocation.Location = new Point(18, 371);
-            lblWalkPickupLocation.Name = "lblWalkPickupLocation";
-            lblWalkPickupLocation.Size = new Size(97, 15);
-            lblWalkPickupLocation.TabIndex = 20;
-            lblWalkPickupLocation.Text = "Walk-In Branch *";
             // 
             // btnWalkAddCar
             // 
@@ -2817,8 +2765,6 @@ namespace FinalsCode
         private AvailabilityDatePicker dtpResReturnDate;
         private Label lblResDays;
         private NumericUpDown numResDays;
-        private Label lblResPickupLocation;
-        private ComboBox cmbResPickupLocation;
         private Label lblResPaymentMethod;
         private ComboBox cmbResPaymentMethod;
         private Label lblResNotes;
@@ -2867,8 +2813,6 @@ namespace FinalsCode
         private AvailabilityDatePicker dtpWalkReturnDate;
         private Label lblWalkDays;
         private NumericUpDown numWalkDays;
-        private Label lblWalkPickupLocation;
-        private ComboBox cmbWalkPickupLocation;
         private Label lblWalkPaymentMethod;
         private ComboBox cmbWalkPaymentMethod;
         private Label lblWalkNotes;
