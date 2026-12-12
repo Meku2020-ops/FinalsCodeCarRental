@@ -1763,8 +1763,8 @@ namespace FinalsCode
             _btnCancelEditCar = new Button
             {
                 Text = "✖ Cancel Edit",
-                Location = new Point(16, 562),
-                Size = new Size(275, 34),
+                Location = new Point(16, 604),
+                Size = new Size(275, 28),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(226, 232, 240),
                 ForeColor = Color.FromArgb(51, 65, 85),

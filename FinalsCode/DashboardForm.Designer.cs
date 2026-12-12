@@ -2142,7 +2142,7 @@ namespace FinalsCode
             btnRemoveCar.FlatStyle = FlatStyle.Flat;
             btnRemoveCar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
             btnRemoveCar.ForeColor = Color.White;
-            btnRemoveCar.Location = new Point(16, 520);
+            btnRemoveCar.Location = new Point(16, 562);
             btnRemoveCar.Name = "btnRemoveCar";
             btnRemoveCar.Size = new Size(275, 42);
             btnRemoveCar.TabIndex = 9;
