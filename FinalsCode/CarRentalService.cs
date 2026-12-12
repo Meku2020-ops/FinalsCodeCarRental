@@ -559,7 +559,15 @@ WHERE r.RentalId = @RentalId", con, tx))
                         }
                     }
 
-                    if (status == "Returned" || status == "Cancelled")
+                    if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(status, "Overdue", StringComparison.OrdinalIgnoreCase))
+                    {
+                        message = "Active or overdue rentals cannot be rescheduled because the vehicle has already been picked up.";
+                        return false;
+                    }
+
+                    if (string.Equals(status, "Returned", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(status, "Cancelled", StringComparison.OrdinalIgnoreCase))
                     {
                         message = status + " rentals cannot be rescheduled.";
                         return false;

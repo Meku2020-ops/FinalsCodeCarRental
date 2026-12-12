@@ -2545,18 +2545,36 @@ namespace FinalsCode
         {
             var selectedRows = GetCheckedRentalRows();
             var targets = new List<Rental>();
+            var activeTargets = new List<Rental>();
             foreach (DataGridViewRow row in selectedRows)
             {
                 Rental? rental = row.Tag as Rental;
                 if (rental == null) continue;
-                if (rental.Status != "Active" && rental.Status != "Overdue" && rental.Status != "Reserved") continue;
+                if (string.Equals(rental.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(rental.Status, "Overdue", StringComparison.OrdinalIgnoreCase))
+                {
+                    activeTargets.Add(rental);
+                    continue;
+                }
+                if (!string.Equals(rental.Status, "Reserved", StringComparison.OrdinalIgnoreCase)) continue;
                 targets.Add(rental);
+            }
+
+            if (activeTargets.Count > 0)
+            {
+                MessageBox.Show(
+                    "Active or overdue rentals cannot be rescheduled because the vehicle has already been picked up.\n\n" +
+                    "Process a vehicle return/check-in before changing or closing the contract.",
+                    "Picked-Up Rental Cannot Be Rescheduled",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return new List<Rental>();
             }
 
             if (targets.Count == 0)
             {
                 MessageBox.Show(
-                    "Check one or more Active, Overdue, or Reserved rentals to " + actionLabel + ".\nReturned contracts cannot be moved.",
+                    "Check one or more Reserved rentals to " + actionLabel + ".\nActive, overdue, and returned contracts cannot be moved.",
                     "Selection Required",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
